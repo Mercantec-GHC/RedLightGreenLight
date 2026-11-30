@@ -7,8 +7,6 @@ namespace RedLightGreenLight.Services
         private List<Player> players { get; set; } = new List<Player>();
         public IReadOnlyList<Player> Players => players.AsReadOnly();
 
-        public Goal? Goal { get; private set; }
-
         public int MaxPlayers { get; set; } = 5;
         public GameDifficulty Difficulty { get; set; } = GameDifficulty.Easy;
 
@@ -31,7 +29,7 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Player {id} is trying to join the game.");
 
-            if (Goal?.Id == id || players.Exists(p => p.Id == id))
+            if (players.Exists(p => p.Id == id))
             {
                 _logger.LogInformation($"Device {id} is already in the game.");
 
@@ -55,30 +53,6 @@ namespace RedLightGreenLight.Services
             players.Add(new Player(id));
 
             _logger.LogInformation($"Player {id} joined the game. Players: {Players.Count}/{MaxPlayers}.");
-        }
-
-        public async Task ConvertPlayerToGoalAsync(string id)
-        {
-            _logger.LogInformation($"Converting player {id} to the goal.");
-
-            var player = Players.FirstOrDefault(p => p.Id == id);
-
-            if (player is null)
-            {
-                _logger.LogWarning($"Player {id} cannot be the goal because they are not in the game.");
-
-                return;
-            }
-
-            players.Remove(player);
-
-            Goal = new Goal(id);
-
-            _logger.LogInformation($"Player {id} is now the goal. Remaining players: {Players.Count}.");
-
-            await _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerIsGoal));
-
-            await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerIsGoal, id));
         }
 
         public async Task MarkPlayerAsReadyAsync(string playerId)
@@ -144,13 +118,6 @@ namespace RedLightGreenLight.Services
 
         public async Task RemovePlayerAsync(string playerId)
         {
-            if (Goal?.Id == playerId)
-            {
-                _logger.LogWarning($"The goal {playerId} disconnected. The goal is not removed automatically.");
-
-                return;
-            }
-
             if (players.RemoveAll(p => p.Id == playerId) == 0)
             {
                 _logger.LogWarning($"Cannot remove player {playerId} because they were not found.");
@@ -178,13 +145,6 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            if (Goal is null)
-            {
-                _logger.LogWarning("Cannot start a game without a goal.");
-
-                return;
-            }
-
             if (Players.Count < 2)
             {
                 _logger.LogWarning($"Cannot start a game with less than 2 players (currently {Players.Count}).");
@@ -201,11 +161,15 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            players.ForEach(p => p.State = PlayerState.Playing);
+            players.ForEach(p =>
+            {
+                p.State = PlayerState.Playing;
+                p.Rssi = Player.FarRssi;
+            });
 
             State = GameState.GreenLight;
 
-            _logger.LogInformation($"Game started with {Players.Count} players and goal {Goal.Id}.");
+            _logger.LogInformation($"Game started with {Players.Count} players.");
 
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.GameStarted));
         }
@@ -261,11 +225,42 @@ namespace RedLightGreenLight.Services
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.PlayerWon, winner));
         }
 
-        public async Task PlayerMovedAsync(string playerId)
+        // Players send their signal strength to the router (the goal) as rssi, which tells how close they are to the goal.
+        // Movement from the accelerometer has no rssi.
+        public async Task PlayerMovedAsync(string playerId, int? rssi = null)
         {
             var player = Players.FirstOrDefault(p => p.Id == playerId);
 
-            if (player?.State != PlayerState.Playing)
+            if (player is null)
+            {
+                _logger.LogWarning($"Movement from player {playerId} ignored because they were not found.");
+
+                return;
+            }
+
+            if (rssi is int value)
+            {
+                // Signal strength is only for showing the position, it never eliminates.
+                // It only counts while the player is in a running game.
+                // The game is about moving forward, so a weaker signal never moves the player back.
+                if (player.State != PlayerState.Playing || value <= player.Rssi)
+                {
+                    return;
+                }
+
+                player.Rssi = value;
+
+                await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerMoved, playerId));
+
+                if (value >= Player.GoalRssi)
+                {
+                    await PlayerWon(player);
+                }
+
+                return;
+            }
+
+            if (player.State != PlayerState.Playing)
             {
                 _logger.LogWarning($"Movement from player {playerId} ignored because they are not playing.");
 
@@ -329,10 +324,9 @@ namespace RedLightGreenLight.Services
 
         public void Reset()
         {
-            _logger.LogInformation($"Resetting the game. Removing {Players.Count} players and the goal.");
+            _logger.LogInformation($"Resetting the game. Removing {Players.Count} players.");
 
             players.Clear();
-            Goal = null;
 
             MaxPlayers = 5;
             Difficulty = GameDifficulty.Easy;

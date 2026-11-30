@@ -38,8 +38,6 @@ namespace RedLightGreenLight.Services
             {
                 string topic = e.ApplicationMessage.Topic;
 
-                _logger.LogInformation($"MQTT message received on {topic}.");
-
                 try
                 {
                     await HandleMessage(topic, e.ApplicationMessage.ConvertPayloadToString());
@@ -178,8 +176,6 @@ namespace RedLightGreenLight.Services
         {
             WebSocketEvent? webSocketEvent;
 
-            _logger.LogInformation($"Attempting to deserialize event from device {deviceId} with payload: {payload}");
-
             try
             {
                 webSocketEvent = JsonSerializer.Deserialize<WebSocketEvent>(payload, WebSocketService.JsonOptions);
@@ -198,17 +194,18 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            _logger.LogInformation($"Device {deviceId} sent {webSocketEvent.Event}.");
+            // Signal strength arrives many times a second, so it is handled without logging
+            if (webSocketEvent.Event == GameEvent.PlayerMoved && webSocketEvent.Data is JsonElement { ValueKind: JsonValueKind.Number } data && data.TryGetInt32(out int rssi))
+            {
+                await _gameManager.PlayerMovedAsync(deviceId, rssi);
+
+                return;
+            }
+
+            _logger.LogInformation($"Device {deviceId} sent {webSocketEvent.Event} with payload: {payload}");
 
             switch (webSocketEvent.Event)
             {
-                case GameEvent.Goal:
-                    await _gameManager.ConvertPlayerToGoalAsync(deviceId);
-
-                    _logger.LogInformation($"Device {deviceId} registered as the goal.");
-                    
-                    break;
-
                 case GameEvent.PlayerReady:
                     await _gameManager.MarkPlayerAsReadyAsync(deviceId);
 
@@ -224,6 +221,7 @@ namespace RedLightGreenLight.Services
                     break;
 
                 case GameEvent.PlayerMoved:
+                    // Movement from the accelerometer, which has no signal strength
                     await _gameManager.PlayerMovedAsync(deviceId);
 
                     _logger.LogInformation($"Device {deviceId} moved at {webSocketEvent.Date:O}");

@@ -1,27 +1,30 @@
-std::vector<int> signalStrengths;
-unsigned long lastCall = 0;
+#pragma once
 
-void averageStrength(unsigned long now, int &strenghtAverage) {
-  if (now - lastCall <= 100) return;
-  lastCall = now;
+#include <Arduino.h>
+#include <WiFiNINA.h>
+#include "config.h"
 
-  long strength = WiFi.RSSI() * -1;
-  signalStrengths.push_back(strength);
-  
-  Serial.print(".");
+// Implemented in MqttConnection.h.
+inline bool publishEvent(const char* eventName, int data);
 
-  if (signalStrengths.size() == 10) {
-    int sum = 0;
-    for (int signalStrength : signalStrengths) {
-      sum += signalStrength;
-      
-    }
-    Serial.println();
+// The router is the goal, so the WiFi signal strength tells how close the player is to it.
+// Every new reading is sent as PlayerMoved, the server only keeps the strongest one.
+int lastSentRssi = 0;
+unsigned long lastRssiSample = 0;
 
-    strenghtAverage = sum / signalStrengths.size();
-    signalStrengths.clear();
+// Call while connected to MQTT. Not printed, because it runs many times a second.
+inline void reportSignalStrength() {
+  const unsigned long now = millis();
 
-    Serial.print("Average strength: ");
-    Serial.println(strenghtAverage);
+  if (now - lastRssiSample < RSSI_SAMPLE_INTERVAL_MS) return;
+  lastRssiSample = now;
+
+  int rssi = WiFi.RSSI();
+
+  // The WiFi chip only updates the value now and then, so the same reading isn't sent twice
+  if (rssi == lastSentRssi) return;
+
+  if (publishEvent("PlayerMoved", rssi)) {
+    lastSentRssi = rssi;
   }
 }

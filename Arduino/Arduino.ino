@@ -24,10 +24,6 @@ String serverAllTopic = "";
 String serverDeviceTopic = "";
 String arduinoStatusTopic = "";
 String arduinoDeviceTopic = "";
-unsigned long lastWifiAttempt = 0;
-unsigned long lastMqttAttempt = 0;
-bool wifiAttempted = false;
-bool mqttAttempted = false;
 bool mqttWasConnected = false;
 
 // Game state: one definition each.
@@ -47,8 +43,6 @@ float previousY = 0.0f;
 float previousZ = 1.0f;
 float tolerance = 0.15f;
 
-int strenghtAverage = 200;
-
 void setup() {
   Serial.begin(9600);
 
@@ -60,16 +54,6 @@ void setup() {
 
   beginMqttConnection();
 
-  // showLedAll(carrier, 1);
-
-  // while (WiFi.begin(STRENGTH_SSID, STRENGTH_PASS) != WL_CONNECTED) {
-  //   Serial.println("Connection failed. Retrying...");
-  //   delay(3000);
-  // }
-
-  // showLedAll(carrier, 0);
-  // Serial.println("Connected!");
-
   //showScreenText(carrier, "Player 1", "has won", "the game", ST77XX_RED);
 }
 
@@ -80,9 +64,8 @@ void setup() {
 // up and down = z
 void loop() {
 
-  mqttConnectionLoop();
-
-  float x, y, z;
+  // Connects WiFi and MQTT and processes MQTT messages. Nothing can be sent without it.
+  if (!mqttConnectionLoop()) return;
 
   // Sample the accelerometer continuously. readMotion() only acts during Red Light.
   if (carrier.IMUmodule.accelerationAvailable()) {
@@ -95,31 +78,8 @@ void loop() {
     }
   }
 
-  // Check connection
-  checkConnectionLost();
-
-  // Connect WiFi
-  if (!ensureWifi()) return;
-
-  // Generate device ID and MQTT topics
-  if (!deviceId.length()) {
-    buildTopics();
-  }
-
-  // Connect MQTT
-  if (!ensureMqtt()) return;
-
-  // Process MQTT messages
-  mqtt.poll();
-
-  // averageStrength(millis(), strenghtAverage);
-
-  //   if (strenghtAverage < 48) {
-  //     showLedAll(carrier, 0);
-  //   }
-  //   else {
-  //     showLedAll(carrier, 2);
-  //   }
+  // Send the signal strength to the router (the goal), so the server knows how close the player is
+  reportSignalStrength();
 
   // for ready up button with 02
   carrier.Buttons.update();

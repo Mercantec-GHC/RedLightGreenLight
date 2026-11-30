@@ -1,21 +1,21 @@
 #pragma once
 #include <stdint.h>
 
-// WiFi
-const char WIFI_SSID[] = "MAGS-OLC";
-const char WIFI_PASS[] = "Merc1234!";
+// WiFi of the router, which is also the goal. Players measure their signal strength to it.
+const char WIFI_SSID[] = "RedLightGreenLight";
+const char WIFI_PASS[] = "RedLight123";
 
 // Game configuration
 const bool USE_CASE = false;
 
-// MQTT configuration
-const char MQTT_HOST[] = "192.168.1.183";
+// MQTT configuration. MQTT_HOST is the IP of the server on the router's network.
+const char MQTT_HOST[] = "192.168.1.138";
 const uint16_t MQTT_PORT = 1883;
-const uint32_t MQTT_KEEP_ALIVE_MS = 3000;
+const uint32_t MQTT_KEEP_ALIVE_MS = 60000;
 
-// Connection intervals
-const uint32_t WIFI_RECONNECT_INTERVAL_MS = 10000;
-const uint32_t MQTT_RECONNECT_INTERVAL_MS = 5000;
+// How long to wait before trying to connect again
+const uint32_t WIFI_RETRY_MS = 2000;
+const uint32_t MQTT_RETRY_MS = 2000;
 
-const char STRENGTH_SSID[] = "Arduino_Link";
-const char STRENGTH_PASS[] = "SignalTest123";
+// Signal strength: read every 100 ms and sent when it changes
+const uint32_t RSSI_SAMPLE_INTERVAL_MS = 100;

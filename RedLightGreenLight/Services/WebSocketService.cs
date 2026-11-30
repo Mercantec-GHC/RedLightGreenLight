@@ -69,16 +69,19 @@ namespace RedLightGreenLight.Services
         {
             var handlers = OnSignalR;
 
+            // PlayerMoved is sent for every signal strength update, so it isn't logged
+            bool log = webSocketEvent.Event != GameEvent.PlayerMoved;
+
             if (handlers is null)
             {
-                _logger.LogInformation($"No web app pages are listening. {webSocketEvent.Event} was not delivered to the web app.");
+                if (log) _logger.LogInformation($"No web app pages are listening. {webSocketEvent.Event} was not delivered to the web app.");
 
                 return;
             }
 
             Delegate[] subscribers = handlers.GetInvocationList();
 
-            _logger.LogInformation($"Sending {webSocketEvent.Event} to {subscribers.Length} web app page(s).");
+            if (log) _logger.LogInformation($"Sending {webSocketEvent.Event} to {subscribers.Length} web app page(s).");
 
             foreach (Func<WebSocketEvent, Task> handler in subscribers)
             {

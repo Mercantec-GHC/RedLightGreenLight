@@ -7,7 +7,7 @@ services:
       DOTNET_USE_POLLING_FILE_WATCHER: "1"
       ASPNETCORE_URLS: http://+:8080
       Mqtt__Host: mosquitto
-      Mqtt__Port: ${RLGL_MQTT_PORT:-1883}
+      Mqtt__Port: 1883
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network

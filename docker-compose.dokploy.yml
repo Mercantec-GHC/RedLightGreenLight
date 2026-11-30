@@ -1,0 +1,36 @@
+services:
+  webapp:
+    build:
+      context: .
+      dockerfile: RedLightGreenLight/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      Mqtt__Host: mosquitto
+      Mqtt__Port: 1883
+    depends_on:
+      - mosquitto
+    networks:
+      - default
+      - dokploy-network
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./Mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${RLGL_SUBNET:-10.42.112.0/28}
+  dokploy-network:
+    external: true
+
+volumes:
+  mosquitto_data:
+    name: RedLightGreenLight_Mosquitto_data

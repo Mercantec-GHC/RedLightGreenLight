@@ -6,7 +6,7 @@ services:
     environment:
       ASPNETCORE_URLS: http://+:8080
       Mqtt__Host: mosquitto
-      Mqtt__Port: 1883
+      Mqtt__Port: 5170
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
@@ -26,7 +26,7 @@ services:
     labels:
       traefik.enable: "false"
     ports:
-      - "${RLGL_MQTT_PORT:-1883}:1883/tcp"
+      - "${RLGL_MQTT_PORT:-5170}:5170/tcp"
     volumes:
       - ./Mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto_data:/mosquitto/data

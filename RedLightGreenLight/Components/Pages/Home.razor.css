@@ -1,0 +1,66 @@
+/* Page fills the screen height (content padding is 2rem top and bottom) */
+
+.arena {
+    height: calc(100vh - 4rem);
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.arena-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.header-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.title {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.subtitle {
+    margin: 0.2rem 0 0;
+    color: var(--rl-muted);
+}
+
+/* Settings and players on the left, overview fills the rest */
+
+.grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) 1fr;
+    gap: 1.25rem;
+}
+
+.side {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-height: 0;
+}
+
+/* Small screens stack everything and scroll instead */
+
+@media (max-width: 768px) {
+    .arena {
+        height: auto;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}

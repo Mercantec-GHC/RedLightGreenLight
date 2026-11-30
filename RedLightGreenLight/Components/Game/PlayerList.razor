@@ -1,0 +1,48 @@
+<section class="panel players-panel">
+    <div class="panel-heading">
+        <h2 class="panel-title">Players</h2>
+        <span class="count">@Players.Count / @MaxPlayers</span>
+    </div>
+
+    @if (!Players.Any())
+    {
+        <p class="empty">Waiting for players to join...</p>
+    }
+
+    <ul class="player-list">
+        @foreach (var player in Players.OrderBy(GetListOrder))
+        {
+            <li class="player" @onmouseenter="() => HoveredPlayerIdChanged.InvokeAsync(player.Id)" @onmouseleave="() => HoveredPlayerIdChanged.InvokeAsync(null)">
+                <span class="player-name">@player.Name</span>
+                <span class="state state-@player.State.ToString().ToLower()">@player.State</span>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Player> Players { get; set; } = [];
+
+    [Parameter]
+    public int MaxPlayers { get; set; }
+
+    // Player hovered in the list, so the overview can highlight their dot
+    [Parameter]
+    public string? HoveredPlayerId { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> HoveredPlayerIdChanged { get; set; }
+
+    // Winner first, then playing, lost last. Other players keep their join order (OrderBy is stable).
+    private static int GetListOrder(Player player)
+    {
+        return player.State switch
+        {
+            PlayerState.Won => 0,
+            PlayerState.Playing => 1,
+            PlayerState.Lost => 3,
+            _ => 2
+        };
+    }
+}

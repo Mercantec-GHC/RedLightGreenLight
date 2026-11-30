@@ -1,0 +1,45 @@
+﻿@inject GameManager gameManager
+
+<section class="panel">
+    <h2 class="panel-title">Settings</h2>
+
+    <label class="field">
+        <span>Max players</span>
+        <input type="number" min="@MinPlayers" max="@MaxAllowedPlayers" disabled="@Locked" @bind="gameManager.MaxPlayers" @bind:after="ClampMaxPlayersAsync" />
+    </label>
+
+    <label class="field">
+        <span>Difficulty</span>
+        <select disabled="@Locked" @bind="gameManager.Difficulty" @bind:after="OnChanged.InvokeAsync">
+            @foreach (var difficulty in Enum.GetValues<GameDifficulty>())
+            {
+                <option value="@difficulty">@difficulty</option>
+            }
+        </select>
+    </label>
+
+    @if (Locked)
+    {
+        <p class="hint"><Icon Name="lock" /> Settings are locked while the game is running.</p>
+    }
+</section>
+
+@code {
+    private const int MinPlayers = 2;
+    private const int MaxAllowedPlayers = 10;
+
+    // Settings can't be changed while the game is running
+    [Parameter]
+    public bool Locked { get; set; }
+
+    // Lets the page update the rest of the game after a setting changed
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private async Task ClampMaxPlayersAsync()
+    {
+        gameManager.MaxPlayers = Math.Clamp(gameManager.MaxPlayers, Math.Max(MinPlayers, gameManager.Players.Count), MaxAllowedPlayers);
+
+        await OnChanged.InvokeAsync();
+    }
+}

@@ -1,0 +1,40 @@
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 0.9rem;
+    font-size: 0.9rem;
+    color: var(--rl-muted);
+}
+
+.field:last-of-type {
+    margin-bottom: 0;
+}
+
+.field input,
+.field select {
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--rl-border);
+    border-radius: 4px;
+    background: var(--rl-input);
+    color: var(--rl-text);
+    font-size: 1rem;
+}
+
+.field input:focus,
+.field select:focus {
+    outline: none;
+    border-color: var(--rl-blue);
+}
+
+.field input:disabled,
+.field select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.hint {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    color: var(--rl-yellow);
+}

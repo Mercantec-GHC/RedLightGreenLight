@@ -1,0 +1,10 @@
+<div class="traffic-light">
+    <span class="lamp red @(State == GameState.RedLight ? "on" : "")"></span>
+    <span class="lamp yellow @(State == GameState.YellowLight ? "on" : "")"></span>
+    <span class="lamp green @(State == GameState.GreenLight ? "on" : "")"></span>
+</div>
+
+@code {
+    [Parameter]
+    public GameState State { get; set; }
+}

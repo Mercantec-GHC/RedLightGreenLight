@@ -1,23 +1,91 @@
+:root {
+    --rl-bg: #11131a;
+    --rl-deep: #0b0c11;
+    --rl-panel: #1b1e28;
+    --rl-panel-raised: #232735;
+    --rl-input: #0f1118;
+    --rl-border: #2a2e3b;
+    --rl-text: #e8eaf0;
+    --rl-muted: #8a90a2;
+    --rl-red: #ff4d5e;
+    --rl-yellow: #ffc83d;
+    --rl-green: #34d399;
+    --rl-blue: #60a5fa;
+}
+
+/* Makes the Bootstrap based pages (tests, logs) use the same colors */
+[data-bs-theme=dark] {
+    --bs-body-bg: var(--rl-bg);
+    --bs-body-color: var(--rl-text);
+    --bs-secondary-color: var(--rl-muted);
+    --bs-tertiary-bg: var(--rl-panel-raised);
+    --bs-border-color: var(--rl-border);
+    --bs-card-bg: var(--rl-panel);
+    --bs-link-color: var(--rl-blue);
+    --bs-link-color-rgb: 96, 165, 250;
+    --bs-link-hover-color: #93c5fd;
+    --bs-success: var(--rl-green);
+    --bs-danger: var(--rl-red);
+    --bs-warning: var(--rl-yellow);
+    --bs-border-radius: 4px;
+    --bs-border-radius-sm: 3px;
+    --bs-border-radius-lg: 6px;
+    --bs-border-radius-xl: 6px;
+    --bs-border-radius-xxl: 6px;
+    --bs-border-radius-pill: 4px;
+}
+
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    background: var(--rl-bg);
+    color: var(--rl-text);
 }
 
-a, .btn-link {
-    color: #006bb7;
+.card {
+    background: var(--rl-panel);
+    border-color: var(--rl-border);
+    overflow: hidden;
 }
 
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+.card-header,
+.card-footer {
+    background: var(--rl-panel-raised);
+    border-color: var(--rl-border);
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+.list-group-item {
+    background: transparent;
+    border-color: var(--rl-border);
+}
+
+.form-control,
+.form-select {
+    background-color: var(--rl-input);
+    border-color: var(--rl-border);
+}
+
+.btn {
+    font-weight: 600;
+}
+
+.btn-outline-dark {
+    color: var(--rl-text);
+    border-color: var(--rl-border);
+}
+
+.btn-dark {
+    background: var(--rl-panel-raised);
+    border-color: var(--rl-border);
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-select:focus, .form-check-input:focus {
+    border-color: var(--rl-blue);
+    box-shadow: 0 0 0 0.2rem rgba(96, 165, 250, 0.35);
 }
 
 .content {
-    padding-top: 1.1rem;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
 }
 
 h1:focus {
@@ -57,4 +125,55 @@ h1:focus {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
+}
+
+/* Shared by the game components */
+
+.panel {
+    background: var(--rl-panel);
+    border: 1px solid var(--rl-border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+}
+
+.panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.9rem;
+}
+
+.panel-title {
+    margin: 0 0 0.9rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rl-muted);
+}
+
+.panel-heading .panel-title {
+    margin: 0;
+}
+
+.empty {
+    margin: 0;
+    color: var(--rl-muted);
+    font-style: italic;
+}
+
+.player-name {
+    font-weight: 600;
+}
+
+/* Player state colours, used as background for badges and dots and as stroke for trails */
+.state-waiting { background: var(--rl-muted); stroke: var(--rl-muted); }
+.state-ready { background: var(--rl-blue); stroke: var(--rl-blue); }
+.state-playing { background: var(--rl-green); stroke: var(--rl-green); }
+.state-lost { background: var(--rl-red); stroke: var(--rl-red); }
+.state-won { background: var(--rl-yellow); stroke: var(--rl-yellow); }
+.icon {
+    vertical-align: -0.125em;
+    flex-shrink: 0;
 }

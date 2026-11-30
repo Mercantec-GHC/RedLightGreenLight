@@ -1,0 +1,25 @@
+.traffic-light {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.6rem 0.9rem;
+    background: var(--rl-deep);
+    border: 1px solid var(--rl-border);
+    border-radius: 6px;
+}
+
+.lamp {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    opacity: 0.18;
+    transition: opacity 0.2s, box-shadow 0.2s;
+}
+
+.lamp.red { background: var(--rl-red); color: var(--rl-red); }
+.lamp.yellow { background: var(--rl-yellow); color: var(--rl-yellow); }
+.lamp.green { background: var(--rl-green); color: var(--rl-green); }
+
+.lamp.on {
+    opacity: 1;
+    box-shadow: 0 0 24px currentColor;
+}

@@ -1,0 +1,85 @@
+﻿<section class="panel board">
+    <h2 class="panel-title">Overview</h2>
+
+    <div class="pitch">
+        <svg class="lanes" viewBox="0 0 100 100" preserveAspectRatio="none">
+            @for (int i = 0; i < Players.Count; i++)
+            {
+                var player = Players[i];
+                double startX = GetStartX(i);
+                double progress = GetProgress(player);
+                double dotX = startX + (GoalX - startX) * progress;
+                double dotY = StartY + (GoalY - StartY) * progress;
+
+                <line class="lane" x1="@Invariant(startX)" y1="@Invariant(StartY)" x2="@Invariant(GoalX)" y2="@Invariant(GoalY)" />
+                <line class="trail state-@player.State.ToString().ToLower()" x1="@Invariant(startX)" y1="@Invariant(StartY)" x2="@Invariant(dotX)" y2="@Invariant(dotY)" />
+            }
+        </svg>
+
+        <div class="goal" style="left: @Invariant(GoalX)%; top: @Invariant(GoalY)%" title="Goal (router)">
+            <Icon Name="flag" />
+        </div>
+
+        @for (int i = 0; i < Players.Count; i++)
+        {
+            var player = Players[i];
+            double startX = GetStartX(i);
+            double progress = GetProgress(player);
+            double dotX = startX + (GoalX - startX) * progress;
+            double dotY = StartY + (GoalY - StartY) * progress;
+
+            <div class="dot state-@player.State.ToString().ToLower() @(player.Id == HighlightedPlayerId ? "highlight" : "")" tabindex="0" style="left: @Invariant(dotX)%; top: @Invariant(dotY)%">
+                <span class="tip">@player.Name · @player.Rssi dBm</span>
+            </div>
+        }
+
+        @if (!Players.Any())
+        {
+            <p class="empty pitch-empty">Players show up here when they join.</p>
+        }
+
+        @if (Players.FirstOrDefault(p => p.State == PlayerState.Won) is Player winner)
+        {
+            <div class="winner-banner"><Icon Name="trophy" /> @winner.Name wins!</div>
+        }
+    </div>
+</section>
+
+@code {
+    // Positions in percent. Players start at the bottom and move towards the goal at the top.
+    private const double GoalX = 50;
+    private const double GoalY = 8;
+    private const double StartY = 92;
+    private const double NotWonMaxProgress = 0.95;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Player> Players { get; set; } = [];
+
+    // Player whose dot shows its tooltip, e.g. when hovered in the player list
+    [Parameter]
+    public string? HighlightedPlayerId { get; set; }
+
+    private double GetStartX(int index)
+    {
+        return (index + 0.5) * 100 / Players.Count;
+    }
+
+    private double GetProgress(Player player)
+    {
+        if (player.State == PlayerState.Won)
+        {
+            return 1;
+        }
+
+        double progress = Math.Clamp((double)(player.Rssi - Player.FarRssi) / (Player.GoalRssi - Player.FarRssi), 0, 1);
+
+        // Only the winner reaches the goal. Everyone else stops just outside the goal circle, so a player who lost close to it isn't drawn on it.
+        return progress * NotWonMaxProgress;
+    }
+
+    // CSS and SVG need a dot as decimal separator, no matter the server culture
+    private static string Invariant(double value)
+    {
+        return value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

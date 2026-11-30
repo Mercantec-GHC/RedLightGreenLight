@@ -18,26 +18,23 @@ inline void savePosition(float x, float y, float z) {
   currentX = x;
   currentY = y;
   currentZ = z;
-
 }
 
 // logic for detecting movement
-inline bool readMotion(float x, float y, float z){
+inline bool readMotion(float x, float y, float z) {
 
   // prevents movement checks when not Redlight
-   if (!gameHasStarted || !redLightActive || playerEliminated) {
+  if (!gameHasStarted || !redLightActive || playerEliminated) {
     return false;
   }
 
-  // Calculate differences 
+  // Calculate differences
   const float differenceX = abs(x - previousX);
   const float differenceY = abs(y - previousY);
   const float differenceZ = abs(z - previousZ);
 
   // Checks if any movement changed beyond tolerance
-  if (differenceX > tolerance ||
-      differenceY > tolerance ||
-      differenceZ > tolerance) {
+  if (differenceX > tolerance || differenceY > tolerance || differenceZ > tolerance) {
     onMotionDetected();
     // Serial.print("differenceX: ");
     // Serial.print(differenceX);

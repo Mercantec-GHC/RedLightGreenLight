@@ -240,10 +240,7 @@ namespace RedLightGreenLight.Services
 
             if (rssi is int value)
             {
-                // Signal strength is only for showing the position, it never eliminates.
-                // It only counts while the player is in a running game.
-                // The game is about moving forward, so a weaker signal never moves the player back.
-                if (player.State != PlayerState.Playing || value <= player.Rssi)
+                if (player.State != PlayerState.Playing)
                 {
                     return;
                 }
@@ -252,7 +249,11 @@ namespace RedLightGreenLight.Services
 
                 await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerMoved, playerId));
 
-                if (value >= Player.GoalRssi)
+                // Signal strength is only for showing the position, it never eliminates.
+                // It only counts while the player is in a running game.
+                // The Arduino only sends when RSSI decreases (gets closer), so just update it.
+                // Win when RSSI is low (close to router/goal).
+                if (value <= Player.GoalRssi)
                 {
                     await PlayerWon(player);
                 }

@@ -1,3 +1,4 @@
+using MQTTnet.Formatter;
 using System.Text.Json;
 using Domain;
 using MQTTnet;
@@ -6,8 +7,8 @@ namespace RedLightGreenLight.Services
 {
     public class MQTTListenerService : BackgroundService
     {
-        private const string EventsTopic = "arduino/+/events";
-        private const string StatusTopic = "arduino/+/status";
+        private const string EventsTopic = "rlgl-arduino/+/events";
+        private const string StatusTopic = "rlgl-arduino/+/status";
 
         private readonly string _host;
         private readonly int _port;
@@ -60,6 +61,8 @@ namespace RedLightGreenLight.Services
 
             var options = new MqttClientOptionsBuilder()
                 .WithTcpServer(_host, _port)
+                // The public broker only supports MQTT 3.1.1, MQTTnet uses MQTT 5 by default
+                .WithProtocolVersion(MqttProtocolVersion.V311)
                 .WithClientId($"RedLightGreenLight-Listener-{Guid.NewGuid()}")
                 .Build();
 

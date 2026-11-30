@@ -8,8 +8,8 @@ const char WIFI_PASS[] = "RedLight123";
 // Game configuration
 const bool USE_CASE = false;
 
-// MQTT configuration. MQTT_HOST is the IP of the server on the router's network.
-const char MQTT_HOST[] = "192.168.1.138";
+// MQTT configuration
+const char MQTT_HOST[] = "";
 const uint16_t MQTT_PORT = 1883;
 const uint32_t MQTT_KEEP_ALIVE_MS = 60000;
 

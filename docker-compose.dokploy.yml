@@ -1,0 +1,45 @@
+services:
+  webapp:
+    build:
+      context: .
+      dockerfile: RedLightGreenLight/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      Mqtt__Host: mosquitto
+      Mqtt__Port: 1883
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.rlgl-web.rule: "Host(`${RLGL_WEB_HOST:-rlgl.mercantec.tech}`)"
+      traefik.http.routers.rlgl-web.entrypoints: web
+      traefik.http.routers.rlgl-web.service: rlgl-web
+      traefik.http.services.rlgl-web.loadbalancer.server.port: "8080"
+    depends_on:
+      - mosquitto
+    networks:
+      - default
+      - dokploy-network
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    labels:
+      traefik.enable: "false"
+    ports:
+      - "${RLGL_MQTT_PORT:-1883}:1883/tcp"
+    volumes:
+      - ./Mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${RLGL_SUBNET:-10.42.112.0/28}
+  dokploy-network:
+    external: true
+
+volumes:
+  mosquitto_data:
+    name: RedLightGreenLight_Mosquitto_data

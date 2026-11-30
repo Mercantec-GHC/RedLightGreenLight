@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "display.h"
+#include "signalStrength.h"
 
 extern bool gameHasStarted;
 extern bool eliminationEnabled;
@@ -18,7 +19,7 @@ extern unsigned long lastMovedSentAt;
 extern const unsigned long MOVED_INTERVAL_MS;
 extern String deviceId;
 
-inline void sendEvent(const char* event);
+inline void sendEvent(const char *event);
 
 inline void eliminate() {
   playerEliminated = true;
@@ -32,6 +33,7 @@ inline void onGameStarted() {
   eliminationEnabled = false;
   playerEliminated = false;
   redLightActive = false;
+  resetSignalStrength();
   showScreenText("game", "has started", "", ST77XX_WHITE);
 }
 
@@ -65,29 +67,29 @@ inline void onPlayerWon(JsonVariant data) {
 }
 
 inline void onGreenLight() {
-  if (!playerEliminated){
-  eliminationEnabled = false;
-  redLightActive = false;
-  showLedAll(0); // green
-  showScreenText("go", "", "", ST77XX_WHITE);
+  if (!playerEliminated) {
+    eliminationEnabled = false;
+    redLightActive = false;
+    showLedAll(0);  // green
+    showScreenText("go", "", "", ST77XX_WHITE);
   }
 }
 
 inline void onYellowLight() {
-  if (!playerEliminated){
-  redLightActive = false;
-  eliminationEnabled = false;
-  showLedAll(1); // yellow
-  showScreenText("", "get ready", "", ST77XX_WHITE);
+  if (!playerEliminated) {
+    redLightActive = false;
+    eliminationEnabled = false;
+    showLedAll(1);  // yellow
+    showScreenText("", "get ready", "", ST77XX_WHITE);
   }
 }
 
-inline void onRedLight(){
-  if (!playerEliminated){
-  redLightActive = true;
-  eliminationEnabled = gameHasStarted && !playerEliminated;
-  showLedAll(2); // red
-  showScreenText("", "", "STOP", ST77XX_WHITE);
+inline void onRedLight() {
+  if (!playerEliminated) {
+    redLightActive = true;
+    eliminationEnabled = gameHasStarted && !playerEliminated;
+    showLedAll(2);  // red
+    showScreenText("", "", "STOP", ST77XX_WHITE);
   }
 }
 
@@ -109,32 +111,18 @@ inline void onPlayerEliminated(JsonVariant data) {
 // Call when the 02 button is pressed
 inline void onReadyPressed() {
   if (!gameHasStarted || !playerEliminated) {
-  sendEvent("PlayerReady");
-  showScreenText("you", "are", "ready", ST77XX_WHITE);
-  } 
-  
+    sendEvent("PlayerReady");
+    showScreenText("you", "are", "ready", ST77XX_WHITE);
+  }
 }
 
 
 // Call whenever readMotion() detects movement
 inline void onMotionDetected() {
-  if (!gameHasStarted || playerEliminated) {
-    return;
-  }
-  const unsigned long now = millis();
-
-  if (now - lastMovedSentAt >= MOVED_INTERVAL_MS) {
-    lastMovedSentAt = now;
-
-    sendEvent("PlayerMoved");
-  }
-
-  if (!eliminationEnabled || playerEliminated) {
+  if (!gameHasStarted || !eliminationEnabled || playerEliminated) {
     return;
   }
 
   sendEvent("PlayerEliminated");
   eliminate();
 }
-
-

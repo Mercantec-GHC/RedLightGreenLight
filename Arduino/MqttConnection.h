@@ -113,10 +113,10 @@ inline void buildTopics() {
 
   deviceId = "mkr-" + String(macAddress);
 
-  serverAllTopic = "server/all/events";
-  serverDeviceTopic = "server/" + deviceId + "/events";
-  arduinoStatusTopic = "arduino/" + deviceId + "/status";
-  arduinoDeviceTopic = "arduino/" + deviceId + "/events";
+  serverAllTopic = "rlgl-server/all/events";
+  serverDeviceTopic = "rlgl-server/" + deviceId + "/events";
+  arduinoStatusTopic = "rlgl-arduino/" + deviceId + "/status";
+  arduinoDeviceTopic = "rlgl-arduino/" + deviceId + "/events";
 
   // Set MQTT client ID
   mqtt.setId(deviceId);

@@ -79,7 +79,9 @@ void loop() {
   }
 
   // Send the signal strength to the router (the goal), so the server knows how close the player is
-  reportSignalStrength();
+  if (gameHasStarted && !playerEliminated) {
+    reportSignalStrength();
+  }
 
   // for ready up button with 02
   carrier.Buttons.update();

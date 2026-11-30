@@ -1,3 +1,4 @@
+using MQTTnet.Formatter;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Domain;
@@ -15,7 +16,7 @@ namespace RedLightGreenLight.Services
         private readonly IMqttClient _mqttClient;
         private readonly MqttClientOptions _mqttOptions;
         private readonly SemaphoreSlim _connectLock = new(1, 1);
-        private const string BroadcastTopic = "server/all/events";
+        private const string BroadcastTopic = "rlgl-server/all/events";
         private readonly ILogger<WebSocketService> _logger;
         private readonly string _host;
         private readonly int _port;
@@ -43,6 +44,8 @@ namespace RedLightGreenLight.Services
 
             _mqttOptions = new MqttClientOptionsBuilder()
                 .WithTcpServer(_host, _port)
+                // The public broker only supports MQTT 3.1.1, MQTTnet uses MQTT 5 by default
+                .WithProtocolVersion(MqttProtocolVersion.V311)
                 .WithClientId($"RedLightGreenLight-{Guid.NewGuid()}")
                 .Build();
 
@@ -53,7 +56,7 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Sending {webSocketEvent.Event} to device {deviceId}.");
 
-            return PublishAsync($"server/{deviceId}/events", webSocketEvent);
+            return PublishAsync($"rlgl-server/{deviceId}/events", webSocketEvent);
         }
 
         public async Task SendToEveryoneAsync(WebSocketEvent webSocketEvent)

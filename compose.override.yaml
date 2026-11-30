@@ -1,0 +1,11 @@
+# Loaded automatically by "docker compose up" when running locally, Dokploy only uses compose.yaml.
+# Runs without the Dokploy network and opens the web app on http://localhost:8080
+services:
+  webapp:
+    ports:
+      - "${RLGL_WEB_PORT:-8080}:8080"
+    networks: !override
+      - default
+
+networks:
+  dokploy-network: !reset

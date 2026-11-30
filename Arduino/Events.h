@@ -17,7 +17,7 @@ inline void sendEvent(const char* event) {
   publishEvent(event);
 }
 
-inline void handleEvent(const char* event){
+inline void handleEvent(const char* event) {
 
   if (event == nullptr) {
     return;
@@ -25,24 +25,18 @@ inline void handleEvent(const char* event){
 
   if (strcmp(event, "GameStarted") == 0) {
     onGameStarted();
-  }
-  else if (strcmp(event, "GameOver") == 0) {
+  } else if (strcmp(event, "GameOver") == 0) {
     onGameOver();
-  }
-  else if (strcmp(event, "PlayerWon") == 0) {
+  } else if (strcmp(event, "PlayerWon") == 0) {
     onGameOver();
-  }
-  else if (strcmp(event, "RedLight") == 0) {
+  } else if (strcmp(event, "RedLight") == 0) {
     savePosition(currentX, currentY, currentZ);
     onRedLight();
-  }
-  else if (strcmp(event, "YellowLight") == 0) {
+  } else if (strcmp(event, "YellowLight") == 0) {
     onYellowLight();
-  }
-  else if (strcmp(event, "GreenLight") == 0) {
+  } else if (strcmp(event, "GreenLight") == 0) {
     onGreenLight();
   }
-
 }
 
 // Events which carry JSON data, such as PlayerWon and PlayerEliminated.
@@ -53,11 +47,9 @@ inline void handleEvent(const char* event, JsonVariant data) {
 
   if (strcmp(event, "PlayerWon") == 0) {
     onPlayerWon(data);
-  }
-  else if (strcmp(event, "PlayerEliminated") == 0) {
+  } else if (strcmp(event, "PlayerEliminated") == 0) {
     onPlayerEliminated(data);
-  }
-  else {
+  } else {
     handleEvent(event);
   }
 }

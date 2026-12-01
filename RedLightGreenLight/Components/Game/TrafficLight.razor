@@ -1,10 +1,18 @@
-<div class="traffic-light">
-    <span class="lamp red @(State == GameState.RedLight ? "on" : "")"></span>
-    <span class="lamp yellow @(State == GameState.YellowLight ? "on" : "")"></span>
-    <span class="lamp green @(State == GameState.GreenLight ? "on" : "")"></span>
+<div class="traffic-light" role="img" aria-label="@LightLabel">
+    <img class="lamp green @(State == GameState.GreenLight ? "on" : "")" src="@Assets["assets/GreenLight.svg"]" alt="" />
+    <img class="lamp yellow @(State == GameState.YellowLight ? "on" : "")" src="@Assets["assets/YellowLight.svg"]" alt="" />
+    <img class="lamp red @(State == GameState.RedLight ? "on" : "")" src="@Assets["assets/RedLight.svg"]" alt="" />
 </div>
 
 @code {
     [Parameter]
     public GameState State { get; set; }
+
+    private string LightLabel => State switch
+    {
+        GameState.GreenLight => "Green light",
+        GameState.YellowLight => "Yellow light",
+        GameState.RedLight => "Red light",
+        _ => "Traffic light off"
+    };
 }

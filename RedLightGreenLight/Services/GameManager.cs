@@ -1,12 +1,20 @@
-using System.Collections.Immutable;
 using Domain;
 
 namespace RedLightGreenLight.Services
 {
     public class GameManager
     {
-        private ImmutableList<Player> players = ImmutableList<Player>.Empty;
-        public IReadOnlyList<Player> Players => Volatile.Read(ref players);
+        private readonly List<Player> players = new();
+        public IReadOnlyList<Player> Players
+        {
+            get
+            {
+                lock (players)
+                {
+                    return players.ToArray();
+                }
+            }
+        }
 
         public int MaxPlayers { get; set; } = 5;
         public GameDifficulty Difficulty { get; set; } = GameDifficulty.Easy;
@@ -30,36 +38,36 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Player {id} is trying to join the game.");
 
-            bool added = ImmutableInterlocked.Update(ref players, roster =>
+            lock (players)
             {
-                if (roster.Any(p => p.Id == id))
+                if (players.Any(p => p.Id == id))
                 {
                     _logger.LogInformation($"Device {id} is already in the game.");
 
-                    return roster;
+                    return;
                 }
 
                 if (IsGameStarted())
                 {
                     _logger.LogWarning($"Player {id} cannot join because the game has already started (state: {State}).");
                     
-                    return roster;
+                    return;
                 }
 
-                if (roster.Count >= MaxPlayers)
+                if (players.Count >= MaxPlayers)
                 {
                     _logger.LogWarning($"Player {id} cannot join because the maximum of {MaxPlayers} players is reached.");
                     
-                    return roster;
+                    return;
                 }
 
-                var name = NameGenerator.Generate(roster.Select(p => p.Name));
-                return roster.Add(new Player(id, name));
-            });
+                var name = NameGenerator.Generate(players.Select(p => p.Name));
+                
+                players.Add(new Player(id, name));
 
-            if (added)
-            {
-                _logger.LogInformation($"Player {id} joined the game. Players: {Players.Count}/{MaxPlayers}.");
+                _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerNameReceived, name));
+
+                _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{MaxPlayers}.");
             }
         }
 
@@ -126,10 +134,14 @@ namespace RedLightGreenLight.Services
 
         public async Task RemovePlayerAsync(string playerId)
         {
-            if (!ImmutableInterlocked.Update(ref players, roster => roster.RemoveAll(p => p.Id == playerId)))
+            lock (players)
             {
-                _logger.LogWarning($"Cannot remove player {playerId} because they were not found.");
-                return;
+                if (players.RemoveAll(p => p.Id == playerId) == 0)
+                {
+                    _logger.LogWarning($"Cannot remove player {playerId} because they were not found.");
+
+                    return;
+                }
             }
 
             _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{MaxPlayers}.");
@@ -328,7 +340,10 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Resetting the game. Removing {Players.Count} players.");
 
-            Interlocked.Exchange(ref players, ImmutableList<Player>.Empty);
+            lock (players)
+            {
+                players.Clear();
+            }
 
             MaxPlayers = 5;
             Difficulty = GameDifficulty.Easy;

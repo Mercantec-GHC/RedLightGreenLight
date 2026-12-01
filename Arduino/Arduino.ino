@@ -27,6 +27,7 @@ String arduinoDeviceTopic = "";
 bool mqttWasConnected = false;
 
 // Game state: one definition each.
+String playerName = "";
 bool gameHasStarted = false;
 bool eliminationEnabled = false;
 bool playerEliminated = false;

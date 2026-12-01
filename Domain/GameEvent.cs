@@ -8,6 +8,7 @@ namespace Domain
         YellowLight,
         RedLight,
         PlayerJoined,
+        PlayerNameReceived,
         PlayerLeft,
         PlayerReady,
         PlayerWaiting,

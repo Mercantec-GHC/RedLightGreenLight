@@ -8,11 +8,11 @@
 #include "display.h"
 #include "signalStrength.h"
 
+extern String playerName;
 extern bool gameHasStarted;
 extern bool eliminationEnabled;
 extern bool playerEliminated;
 extern bool redLightActive;
-
 
 // PlayerMoved is throttled so the broker isn't flooded while the player keeps moving
 extern unsigned long lastMovedSentAt;
@@ -42,6 +42,16 @@ inline void onGameOver() {
   eliminationEnabled = false;
   redLightActive = false;
   showScreenText("game", "over", "", ST77XX_WHITE);
+}
+
+inline void onPlayerNameReceived(JsonVariant data) {
+  const char *name = data.is<JsonObject>() ? (data["name"] | "Unknown") : (data | "Unknown");
+  
+  playerName = name;
+
+  Serial.print(deviceId);
+  Serial.print(" received name ");
+  Serial.print(name);
 }
 
 inline void onPlayerWon(JsonVariant data) {

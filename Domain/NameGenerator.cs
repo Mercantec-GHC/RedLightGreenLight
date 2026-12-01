@@ -16,12 +16,18 @@ namespace Domain
             "Turtle", "Pancake", "Capybara", "Dumpling", "Raccoon", "Burrito", "Moose", "Snail"
         };
 
-        public static string Generate()
-        {
-            string adjective = Adjectives[Random.Shared.Next(Adjectives.Length)];
-            string noun = Nouns[Random.Shared.Next(Nouns.Length)];
+        private static readonly string[] Names = Adjectives.SelectMany(adjective => Nouns.Select(noun => $"{adjective} {noun}")).ToArray();
 
-            return $"{adjective} {noun}";
+        public static string Generate(IEnumerable<string> namesInUse)
+        {
+            var available = Names.Except(namesInUse).ToArray();
+            
+            if (available.Length == 0)
+            {
+                throw new InvalidOperationException("All player names are in use.");
+            }
+
+            return available[Random.Shared.Next(available.Length)];
         }
     }
 }

@@ -1,11 +1,20 @@
-﻿using Domain;
+using Domain;
 
 namespace RedLightGreenLight.Services
 {
     public class GameManager
     {
-        private List<Player> players { get; set; } = new List<Player>();
-        public IReadOnlyList<Player> Players => players.AsReadOnly();
+        private readonly List<Player> players = new();
+        public IReadOnlyList<Player> Players
+        {
+            get
+            {
+                lock (players)
+                {
+                    return players.ToArray();
+                }
+            }
+        }
 
         public int MaxPlayers { get; set; } = 5;
         public GameDifficulty Difficulty { get; set; } = GameDifficulty.Easy;
@@ -29,30 +38,37 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Player {id} is trying to join the game.");
 
-            if (players.Exists(p => p.Id == id))
+            lock (players)
             {
-                _logger.LogInformation($"Device {id} is already in the game.");
+                if (players.Any(p => p.Id == id))
+                {
+                    _logger.LogInformation($"Device {id} is already in the game.");
 
-                return;
+                    return;
+                }
+
+                if (IsGameStarted())
+                {
+                    _logger.LogWarning($"Player {id} cannot join because the game has already started (state: {State}).");
+                    
+                    return;
+                }
+
+                if (players.Count >= MaxPlayers)
+                {
+                    _logger.LogWarning($"Player {id} cannot join because the maximum of {MaxPlayers} players is reached.");
+                    
+                    return;
+                }
+
+                var name = NameGenerator.Generate(players.Select(p => p.Name));
+                
+                players.Add(new Player(id, name));
+
+                _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerNameReceived, name));
+
+                _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{MaxPlayers}.");
             }
-
-            if (IsGameStarted())
-            {
-                _logger.LogWarning($"Player {id} cannot join because the game has already started (state: {State}).");
-
-                return;
-            }
-
-            if (Players.Count >= MaxPlayers)
-            {
-                _logger.LogWarning($"Player {id} cannot join because the maximum of {MaxPlayers} players is reached.");
-
-                return;
-            }
-
-            players.Add(new Player(id));
-
-            _logger.LogInformation($"Player {id} joined the game. Players: {Players.Count}/{MaxPlayers}.");
         }
 
         public async Task MarkPlayerAsReadyAsync(string playerId)
@@ -118,11 +134,14 @@ namespace RedLightGreenLight.Services
 
         public async Task RemovePlayerAsync(string playerId)
         {
-            if (players.RemoveAll(p => p.Id == playerId) == 0)
+            lock (players)
             {
-                _logger.LogWarning($"Cannot remove player {playerId} because they were not found.");
+                if (players.RemoveAll(p => p.Id == playerId) == 0)
+                {
+                    _logger.LogWarning($"Cannot remove player {playerId} because they were not found.");
 
-                return;
+                    return;
+                }
             }
 
             _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{MaxPlayers}.");
@@ -161,11 +180,11 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            players.ForEach(p =>
+            foreach (var p in Players)
             {
                 p.State = PlayerState.Playing;
                 p.Rssi = Player.FarRssi;
-            });
+            }
 
             State = GameState.GreenLight;
 
@@ -225,8 +244,6 @@ namespace RedLightGreenLight.Services
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.PlayerWon, winner));
         }
 
-        // Players send their signal strength to the router (the goal) as rssi, which tells how close they are to the goal.
-        // Movement from the accelerometer has no rssi.
         public async Task PlayerMovedAsync(string playerId, int? rssi = null)
         {
             var player = Players.FirstOrDefault(p => p.Id == playerId);
@@ -249,10 +266,6 @@ namespace RedLightGreenLight.Services
 
                 await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerMoved, playerId));
 
-                // Signal strength is only for showing the position, it never eliminates.
-                // It only counts while the player is in a running game.
-                // The Arduino only sends when RSSI decreases (gets closer), so just update it.
-                // Win when RSSI is low (close to router/goal).
                 if (value <= Player.GoalRssi)
                 {
                     await PlayerWon(player);
@@ -311,7 +324,7 @@ namespace RedLightGreenLight.Services
 
         private async Task EndGameIfNoPlayersLeftAsync()
         {
-            if (!IsGameStarted() || players.Exists(p => p.State == PlayerState.Playing))
+            if (!IsGameStarted() || Players.Any(p => p.State == PlayerState.Playing))
             {
                 return;
             }
@@ -327,7 +340,10 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Resetting the game. Removing {Players.Count} players.");
 
-            players.Clear();
+            lock (players)
+            {
+                players.Clear();
+            }
 
             MaxPlayers = 5;
             Difficulty = GameDifficulty.Easy;

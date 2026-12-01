@@ -38,9 +38,9 @@ const unsigned long MOVED_INTERVAL_MS = 500;
 float currentX = 0.0f;
 float currentY = 0.0f;
 float currentZ = 0.0f;
-float previousX = 0.0f;
-float previousY = 0.0f;
-float previousZ = 1.0f;
+// float previousX = 0.0f;
+// float previousY = 0.0f;
+// float previousZ = 1.0f;
 float tolerance = 0.15f;
 
 void setup() {
@@ -64,9 +64,6 @@ void setup() {
 // up and down = z
 void loop() {
 
-  // Connects WiFi and MQTT and processes MQTT messages. Nothing can be sent without it.
-  if (!mqttConnectionLoop()) return;
-
   // Sample the accelerometer continuously. readMotion() only acts during Red Light.
   if (carrier.IMUmodule.accelerationAvailable()) {
     float x, y, z;
@@ -77,6 +74,9 @@ void loop() {
       // readMotion() already calls onMotionDetected(), which publishes the event.
     }
   }
+
+  // Connects WiFi and MQTT and processes MQTT messages. Nothing can be sent without it.
+  if (!mqttConnectionLoop()) return;
 
   // Send the signal strength to the router (the goal), so the server knows how close the player is
   if (gameHasStarted && !playerEliminated) {

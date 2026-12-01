@@ -7,9 +7,9 @@
 extern float currentX;
 extern float currentY;
 extern float currentZ;
-extern float previousX;
-extern float previousY;
-extern float previousZ;
+// extern float previousX;
+// extern float previousY;
+// extern float previousZ;
 extern float tolerance;
 
 // Save the players position when RedLight starts from Events.h
@@ -29,9 +29,9 @@ inline bool readMotion(float x, float y, float z) {
   }
 
   // Calculate differences
-  const float differenceX = abs(x - previousX);
-  const float differenceY = abs(y - previousY);
-  const float differenceZ = abs(z - previousZ);
+  const float differenceX = fabsf(x - currentX);
+  const float differenceY = fabsf(y - currentY);
+  const float differenceZ = fabsf(z - currentZ);
 
   // Checks if any movement changed beyond tolerance
   if (differenceX > tolerance || differenceY > tolerance || differenceZ > tolerance) {

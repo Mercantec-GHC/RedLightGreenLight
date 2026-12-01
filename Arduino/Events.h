@@ -3,8 +3,12 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <string.h>
+#include <Arduino_MKRIoTCarrier.h>
+
 #include "State.h"
 #include "MovementDetectionAccelerometer.h"
+
+extern MKRIoTCarrier carrier;
 
 // Implemented in MqttConnection.h.
 inline bool publishEvent(const char* eventName);
@@ -30,8 +34,35 @@ inline void handleEvent(const char* event) {
   } else if (strcmp(event, "PlayerWon") == 0) {
     onGameOver();
   } else if (strcmp(event, "RedLight") == 0) {
-    savePosition(currentX, currentY, currentZ);
-    onRedLight();
+
+    float x, y, z;
+
+    // Wait up to 100 ms for a fresh accelerometer sample
+    unsigned long startTime = millis();
+
+    while (!carrier.IMUmodule.accelerationAvailable() &&
+           millis() - startTime < 100) {
+    }
+
+    if (carrier.IMUmodule.accelerationAvailable()) {
+
+        // Read the actual accelerometer position
+        carrier.IMUmodule.readAcceleration(x, y, z);
+
+        // Save the position when Red Light happens
+        savePosition(x, y, z);
+
+        // Activate Red Light after saving the baseline
+        onRedLight();
+
+    } else {
+
+        Serial.println("ERROR: No accelerometer sample!");
+
+        // Show Red Light, but don't eliminate without a valid baseline
+        onRedLight();
+        eliminationEnabled = false;
+    }
   } else if (strcmp(event, "YellowLight") == 0) {
     onYellowLight();
   } else if (strcmp(event, "GreenLight") == 0) {

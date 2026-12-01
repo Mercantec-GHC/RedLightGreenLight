@@ -39,6 +39,7 @@ inline void onGameStarted() {
 
 inline void onGameOver() {
   gameHasStarted = false;
+  playerEliminated = false;
   eliminationEnabled = false;
   redLightActive = false;
   showScreenText("game", "over", "", ST77XX_RED);
@@ -56,6 +57,7 @@ inline void onPlayerNameReceived(JsonVariant data) {
 
 inline void onPlayerWon(JsonVariant data) {
   gameHasStarted = false;
+  playerEliminated = false;
   eliminationEnabled = false;
   redLightActive = false;
 

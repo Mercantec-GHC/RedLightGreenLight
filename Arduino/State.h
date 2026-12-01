@@ -1,3 +1,4 @@
+#include "api/Common.h"
 #include "Adafruit_ST77xx.h"
 #pragma once
 
@@ -10,14 +11,18 @@
 
 extern String playerName;
 extern bool gameHasStarted;
+extern bool canOverwriteScreen;
 extern bool eliminationEnabled;
 extern bool playerEliminated;
 extern bool redLightActive;
+extern bool playerReady;
 
 // PlayerMoved is throttled so the broker isn't flooded while the player keeps moving
 extern unsigned long lastMovedSentAt;
 extern const unsigned long MOVED_INTERVAL_MS;
 extern String deviceId;
+
+unsigned long lastReadyPressed;
 
 inline void sendEvent(const char *event);
 
@@ -25,42 +30,51 @@ inline void eliminate() {
   playerEliminated = true;
   eliminationEnabled = false;
   redLightActive = false;
-  showScreenText("you moved", "during red", "gameover", ST77XX_RED);
+
+  printEventText("PlayerEliminated");
+
+  carrier.leds.clear();
+  carrier.leds.show();
 }
 
 inline void onGameStarted() {
   gameHasStarted = true;
+  canOverwriteScreen = false;
   eliminationEnabled = false;
   playerEliminated = false;
   redLightActive = false;
+  playerReady = false;
   resetSignalStrength();
-  showScreenText("game", "has started", "", ST77XX_WHITE);
 }
 
 inline void onGameOver() {
   gameHasStarted = false;
+  canOverwriteScreen = true;
   playerEliminated = false;
   eliminationEnabled = false;
   redLightActive = false;
-  showScreenText("game", "over", "", ST77XX_RED);
+
+  printEventText("GameOver");
 }
 
 inline void onPlayerNameReceived(JsonVariant data) {
   const char *name = data.is<JsonObject>() ? (data["name"] | "Unknown") : (data | "Unknown");
-  
+
   playerName = name;
 
   Serial.print(deviceId);
   Serial.print(" received name ");
   Serial.print(name);
+
+  printEventText("PlayerNameReceived", name);
 }
 
 inline void onPlayerWon(JsonVariant data) {
   gameHasStarted = false;
+  canOverwriteScreen = true;
   playerEliminated = false;
   eliminationEnabled = false;
   redLightActive = false;
-
 
   // The server sends the winning Player object, but a plain name is accepted too
   const char *winnerName = data.is<JsonObject>() ? (data["name"] | "Unknown") : (data | "Unknown");
@@ -70,12 +84,17 @@ inline void onPlayerWon(JsonVariant data) {
 
   if (isMe) {
     Serial.println("You won the game!");
-    showScreenText("You", "won", "", ST77XX_GREEN);
+
+    printEventText("PlayerWon");
   } else {
     Serial.print("Game winner: ");
     Serial.println(winnerName);
-    showScreenText(winnerName, "has won", "", ST77XX_WHITE);
+
+    printEventText("PlayerWon", winnerName);
   }
+
+  carrier.leds.clear();
+  carrier.leds.show();
 }
 
 inline void onGreenLight() {
@@ -84,7 +103,6 @@ inline void onGreenLight() {
     redLightActive = false;
     showLedAll(0);  // green
     showScreenImage(0);
-    //showScreenText("go", "", "", ST77XX_GREEN);
   }
 }
 
@@ -94,7 +112,6 @@ inline void onYellowLight() {
     eliminationEnabled = false;
     showLedAll(1);  // yellow
     showScreenImage(1);
-    //showScreenText("", "get ready", "", ST77XX_YELLOW);
   }
 }
 
@@ -104,7 +121,6 @@ inline void onRedLight() {
     eliminationEnabled = gameHasStarted && !playerEliminated;
     showLedAll(2);  // red
     showScreenImage(2);
-    //showScreenText("", "", "STOP", ST77XX_RED);
   }
 }
 
@@ -125,9 +141,29 @@ inline void onPlayerEliminated(JsonVariant data) {
 
 // Call when the 02 button is pressed
 inline void onReadyPressed() {
-  if (!gameHasStarted || !playerEliminated) {
+  if (playerEliminated) return;
+
+  if (gameHasStarted) return;
+
+  if (millis() - lastReadyPressed < 500) return;
+
+  lastReadyPressed = millis();
+
+  if (canOverwriteScreen) {
+    printEventText("PlayerNameReceived", playerName.c_str());
+
+    canOverwriteScreen = false;
+  }
+
+  if (playerReady) {
+    playerReady = false;
+    sendEvent("PlayerWaiting");
+    carrier.leds.clear();
+    carrier.leds.show();
+  } else {
+    playerReady = true;
     sendEvent("PlayerReady");
-    showScreenText("you", "are", "ready", ST77XX_WHITE);
+    showLedAll(3);
   }
 }
 

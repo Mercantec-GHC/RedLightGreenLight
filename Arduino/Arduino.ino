@@ -29,9 +29,11 @@ bool mqttWasConnected = false;
 // Game state: one definition each.
 String playerName = "";
 bool gameHasStarted = false;
+bool canOverwriteScreen = false;
 bool eliminationEnabled = false;
 bool playerEliminated = false;
 bool redLightActive = false;
+bool playerReady = false;
 unsigned long lastMovedSentAt = 0;
 const unsigned long MOVED_INTERVAL_MS = 500;
 
@@ -55,7 +57,6 @@ void setup() {
 
   beginMqttConnection();
 
-  //showScreenText(carrier, "Player 1", "has won", "the game", ST77XX_RED);
   showScreenImage(3);
 }
 
@@ -88,7 +89,7 @@ void loop() {
   // for ready up button with 02
   carrier.Buttons.update();
 
-  if (carrier.Buttons.onTouchDown(TOUCH2) && !gameHasStarted && !playerEliminated) {
+  if (carrier.Buttons.onTouchDown(TOUCH2)) {
     onReadyPressed();
   }
 

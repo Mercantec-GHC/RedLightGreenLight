@@ -30,9 +30,9 @@
     cursor: default;
 }
 
-.player:hover {
-    background: var(--rl-border);
-}
+    .player:hover {
+        background: var(--rl-border);
+    }
 
 .state {
     padding: 0.2rem 0.65rem;

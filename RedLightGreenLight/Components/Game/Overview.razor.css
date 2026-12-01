@@ -10,9 +10,7 @@
     position: relative;
     flex: 1;
     min-height: 0;
-    background:
-        radial-gradient(circle at 50% 8%, rgba(255, 200, 61, 0.12), transparent 45%),
-        var(--rl-input);
+    background: radial-gradient(circle at 50% 8%, rgba(var(--rl-yellow-rgb), 0.12), transparent 45%), var(--rl-input);
     border: 1px solid var(--rl-border);
     border-radius: 6px;
 }
@@ -50,7 +48,7 @@
     border-radius: 50%;
     background: var(--rl-panel-raised);
     border: 2px solid var(--rl-yellow);
-    box-shadow: 0 0 24px rgba(255, 200, 61, 0.35);
+    box-shadow: 0 0 24px rgba(var(--rl-yellow-rgb), 0.35);
     font-size: 1.4rem;
     color: var(--rl-yellow);
 }
@@ -68,18 +66,18 @@
     outline: none;
 }
 
-.dot.state-won {
-    box-shadow: 0 0 18px var(--rl-yellow);
-}
+    .dot.state-won {
+        box-shadow: 0 0 18px var(--rl-yellow);
+    }
 
-/* Dimmed with a mixed colour, opacity would trap the tooltip under the goal */
-.dot.state-lost {
-    background: color-mix(in srgb, var(--rl-red) 40%, var(--rl-deep));
-}
+    /* Dimmed with a mixed colour, opacity would trap the tooltip under the goal */
+    .dot.state-lost {
+        background: color-mix(in srgb, var(--rl-red) 40%, var(--rl-deep));
+    }
 
-.dot.highlight {
-    box-shadow: 0 0 0 3px var(--rl-text);
-}
+    .dot.highlight {
+        box-shadow: 0 0 0 3px var(--rl-text);
+    }
 
 .tip {
     position: absolute;
@@ -126,7 +124,7 @@
     background: var(--rl-panel-raised);
     border: 2px solid var(--rl-yellow);
     border-radius: 6px;
-    box-shadow: 0 0 24px rgba(255, 200, 61, 0.35);
+    box-shadow: 0 0 24px rgba(var(--rl-yellow-rgb), 0.35);
     color: var(--rl-text);
     font-weight: 700;
     white-space: nowrap;

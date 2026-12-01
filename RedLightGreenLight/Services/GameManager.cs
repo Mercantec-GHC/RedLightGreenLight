@@ -73,31 +73,52 @@ namespace RedLightGreenLight.Services
 
         public async Task MarkPlayerAsReadyAsync(string playerId)
         {
-            if (IsGameStarted())
-            {
-                _logger.LogWarning($"Cannot mark player {playerId} as ready because the game is running.");
+            bool allReady;
 
-                return;
+            lock (players)
+            {
+                if (IsGameStarted())
+                {
+                    _logger.LogWarning($"Cannot mark player {playerId} as ready because the game is running.");
+
+                    return;
+                }
+
+                var player = players.FirstOrDefault(p => p.Id == playerId);
+
+                if (player is null)
+                {
+                    _logger.LogWarning($"Cannot mark player {playerId} as ready because they were not found.");
+                    
+                    return;
+                }
+
+                if (State == GameState.Finished)
+                {
+                    foreach (var participant in players)
+                    {
+                        participant.State = PlayerState.Waiting;
+                        participant.Rssi = Player.FarRssi;
+                    }
+
+                    State = GameState.Waiting;
+                }
+
+                if (player.State == PlayerState.Ready) return;
+
+                player.State = PlayerState.Ready;
+                
+                int readyCount = players.Count(p => p.State == PlayerState.Ready);
+                
+                allReady = players.Count >= 2 && readyCount == players.Count;
+                
+                _logger.LogInformation($"Player {playerId} is ready. Ready players: {readyCount}/{players.Count}.");
             }
 
-            var player = Players.FirstOrDefault(p => p.Id == playerId);
-
-            if (player is null)
-            {
-                _logger.LogWarning($"Cannot mark player {playerId} as ready because they were not found.");
-
-                return;
-            }
-
-            player.State = PlayerState.Ready;
-
-            int readyCount = Players.Count(p => p.State == PlayerState.Ready);
-
-            _logger.LogInformation($"Player {playerId} is ready. Ready players: {readyCount}/{Players.Count}.");
 
             await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerReady, playerId));
 
-            if (readyCount != Players.Count)
+            if (!allReady)
             {
                 return;
             }

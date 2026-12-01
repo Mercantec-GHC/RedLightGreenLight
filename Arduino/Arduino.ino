@@ -56,6 +56,7 @@ void setup() {
   beginMqttConnection();
 
   //showScreenText(carrier, "Player 1", "has won", "the game", ST77XX_RED);
+  showScreenImage(3);
 }
 
 
@@ -71,8 +72,8 @@ void loop() {
     carrier.IMUmodule.readAcceleration(x, y, z);
 
     if (readMotion(x, y, z)) {
-      Serial.println("Movement detected during Red Light!");
-      // readMotion() already calls onMotionDetected(), which publishes the event.
+     Serial.println("Movement detected during Red Light!");
+      //readMotion() already calls onMotionDetected(), which publishes the event.
     }
   }
 

@@ -25,7 +25,7 @@ inline void eliminate() {
   playerEliminated = true;
   eliminationEnabled = false;
   redLightActive = false;
-  showScreenText("you moved", "during red", "gameover", ST77XX_WHITE);
+  showScreenText("you moved", "during red", "gameover", ST77XX_RED);
 }
 
 inline void onGameStarted() {
@@ -41,7 +41,7 @@ inline void onGameOver() {
   gameHasStarted = false;
   eliminationEnabled = false;
   redLightActive = false;
-  showScreenText("game", "over", "", ST77XX_WHITE);
+  showScreenText("game", "over", "", ST77XX_RED);
 }
 
 inline void onPlayerNameReceived(JsonVariant data) {
@@ -68,7 +68,7 @@ inline void onPlayerWon(JsonVariant data) {
 
   if (isMe) {
     Serial.println("You won the game!");
-    showScreenText("You", "won", "", ST77XX_WHITE);
+    showScreenText("You", "won", "", ST77XX_GREEN);
   } else {
     Serial.print("Game winner: ");
     Serial.println(winnerName);
@@ -81,7 +81,8 @@ inline void onGreenLight() {
     eliminationEnabled = false;
     redLightActive = false;
     showLedAll(0);  // green
-    showScreenText("go", "", "", ST77XX_WHITE);
+    showScreenImage(0);
+    //showScreenText("go", "", "", ST77XX_GREEN);
   }
 }
 
@@ -90,7 +91,8 @@ inline void onYellowLight() {
     redLightActive = false;
     eliminationEnabled = false;
     showLedAll(1);  // yellow
-    showScreenText("", "get ready", "", ST77XX_WHITE);
+    showScreenImage(1);
+    //showScreenText("", "get ready", "", ST77XX_YELLOW);
   }
 }
 
@@ -99,7 +101,8 @@ inline void onRedLight() {
     redLightActive = true;
     eliminationEnabled = gameHasStarted && !playerEliminated;
     showLedAll(2);  // red
-    showScreenText("", "", "STOP", ST77XX_WHITE);
+    showScreenImage(2);
+    //showScreenText("", "", "STOP", ST77XX_RED);
   }
 }
 

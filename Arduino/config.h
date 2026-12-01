@@ -9,7 +9,7 @@ const char WIFI_PASS[] = "RedLight123";
 const bool USE_CASE = false;
 
 // MQTT configuration
-const char MQTT_HOST[] = "";
+const char MQTT_HOST[] = "138.199.155.78";
 const uint16_t MQTT_PORT = 1883;
 const uint32_t MQTT_KEEP_ALIVE_MS = 60000;
 

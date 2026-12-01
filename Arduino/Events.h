@@ -22,7 +22,6 @@ inline void sendEvent(const char* event) {
 }
 
 inline void handleEvent(const char* event) {
-
   if (event == nullptr) {
     return;
   }
@@ -40,28 +39,27 @@ inline void handleEvent(const char* event) {
     // Wait up to 100 ms for a fresh accelerometer sample
     unsigned long startTime = millis();
 
-    while (!carrier.IMUmodule.accelerationAvailable() &&
-           millis() - startTime < 100) {
+    while (!carrier.IMUmodule.accelerationAvailable() && millis() - startTime < 100) {
     }
 
     if (carrier.IMUmodule.accelerationAvailable()) {
 
-        // Read the actual accelerometer position
-        carrier.IMUmodule.readAcceleration(x, y, z);
+      // Read the actual accelerometer position
+      carrier.IMUmodule.readAcceleration(x, y, z);
 
-        // Save the position when Red Light happens
-        savePosition(x, y, z);
+      // Save the position when Red Light happens
+      savePosition(x, y, z);
 
-        // Activate Red Light after saving the baseline
-        onRedLight();
+      // Activate Red Light after saving the baseline
+      onRedLight();
 
     } else {
 
-        Serial.println("ERROR: No accelerometer sample!");
+      Serial.println("ERROR: No accelerometer sample!");
 
-        // Show Red Light, but don't eliminate without a valid baseline
-        onRedLight();
-        eliminationEnabled = false;
+      // Show Red Light, but don't eliminate without a valid baseline
+      onRedLight();
+      eliminationEnabled = false;
     }
   } else if (strcmp(event, "YellowLight") == 0) {
     onYellowLight();
@@ -76,7 +74,9 @@ inline void handleEvent(const char* event, JsonVariant data) {
     return;
   }
 
-  if (strcmp(event, "PlayerWon") == 0) {
+  if (strcmp(event, "PlayerNameReceived") == 0) {
+    onPlayerNameReceived(data);
+  } else if (strcmp(event, "PlayerWon") == 0) {
     onPlayerWon(data);
   } else if (strcmp(event, "PlayerEliminated") == 0) {
     onPlayerEliminated(data);

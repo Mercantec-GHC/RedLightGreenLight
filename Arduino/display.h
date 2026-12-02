@@ -110,22 +110,25 @@ void printEventText(const char* event, const char* data = nullptr) {
 
   if (strcmp(event, "GameOver") == 0) {
     printLine("Game Over", 70, 3, ST77XX_RED);
-    printLine("No winner", 120, 2, ST77XX_WHITE);
+    printLine("No winner", 110, 2, ST77XX_WHITE);
     printLine("was found");
+    printLine("02 to start over", 160, 2, 0x7BEF);
 
   } else if (strcmp(event, "PlayerWon") == 0) {
     if (data == nullptr) {
-      printLine("You won!", 100, 4, ST77XX_GREEN);
+      printLine("You won!", 70, 4, ST77XX_GREEN);
+      printLine("02 to start over", 110, 2, 0x7BEF);
 
     } else {
       printLine("Game Over", 70, 3, ST77XX_RED);
-      printLine("Winner", 120, 2, 0x7BEF);
-      printLine(data, 140, 2, ST77XX_WHITE);
+      printLine("Winner", 110, 2, 0x7BEF);
+      printLine(data, 130, 2, ST77XX_WHITE);
+      printLine("02 to start over", 160, 2, 0x7BEF);
     }
   } else if (strcmp(event, "PlayerNameReceived") == 0) {
     showScreenImage(3, true);
 
-    printLine("2 for ready", 35, 2, 0x7BEF);
+    printLine("02 for ready", 35, 2, 0x7BEF);
     printLine("Name", 138, 2, 0x7BEF);
     printLine(data, 160, 2, ST77XX_WHITE);
   } else if (strcmp(event, "PlayerEliminated") == 0) {

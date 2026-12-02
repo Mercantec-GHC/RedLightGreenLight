@@ -6,11 +6,11 @@
 
 inline bool publishEvent(const char* eventName, int data);
 
-int lastSentRssi = 70;
+int lastSentRssi = 80;
 unsigned long lastRssiSample = 0;
 
 inline void resetSignalStrength() {
-  lastSentRssi = 70;
+  lastSentRssi = 80;
 }
 
 inline void reportSignalStrength() {

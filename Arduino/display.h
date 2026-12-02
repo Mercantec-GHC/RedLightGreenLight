@@ -125,6 +125,7 @@ void printEventText(const char* event, const char* data = nullptr) {
   } else if (strcmp(event, "PlayerNameReceived") == 0) {
     showScreenImage(3, true);
 
+    printLine("2 for ready", 35, 2, 0x7BEF);
     printLine("Name", 138, 2, 0x7BEF);
     printLine(data, 160, 2, ST77XX_WHITE);
   } else if (strcmp(event, "PlayerEliminated") == 0) {

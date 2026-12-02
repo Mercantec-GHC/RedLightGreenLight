@@ -3,7 +3,7 @@
     public class Player
     {
         public const int FarRssi = 80;
-        public const int GoalRssi = 20;
+        public const int GoalRssi = 25;
 
         public string Id { get; set; }
         public string Name { get; }

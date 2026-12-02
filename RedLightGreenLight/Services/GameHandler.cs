@@ -19,8 +19,6 @@ namespace RedLightGreenLight.Services
             {
                 try
                 {
-                    await Task.Delay(250, stoppingToken);
-
                     if (!_gameManager.IsGameStarted())
                     {
                         continue;
@@ -32,7 +30,16 @@ namespace RedLightGreenLight.Services
                     {
                         await ShowLightAsync(GameState.GreenLight, GetGreenLightDuration(), stoppingToken);
 
-                        await ShowLightAsync(GameState.YellowLight, TimeSpan.FromSeconds(1), stoppingToken);
+                        if (_gameManager.Settings.Difficulty != GameDifficulty.Hard)
+                        {
+                            var yellowLightDuration = _gameManager.Settings.Difficulty switch
+                            {
+                                GameDifficulty.Medium => TimeSpan.FromMilliseconds(500),
+                                _ => TimeSpan.FromSeconds(1)
+                            };
+
+                            await ShowLightAsync(GameState.YellowLight, yellowLightDuration, stoppingToken);
+                        }
 
                         await ShowLightAsync(GameState.RedLight, GetRedLightDuration(), stoppingToken);
                     }
@@ -64,22 +71,16 @@ namespace RedLightGreenLight.Services
 
         private TimeSpan GetGreenLightDuration()
         {
-            return _gameManager.Difficulty switch
-            {
-                GameDifficulty.Hard => RandomSeconds(2, 5),
-                GameDifficulty.Medium => RandomSeconds(3, 6),
-                _ => RandomSeconds(4, 7)
-            };
+            var duration = _gameManager.Settings.CurrentDuration;
+
+            return RandomSeconds(duration.MinGreenLight, duration.MaxGreenLight);
         }
 
         private TimeSpan GetRedLightDuration()
         {
-            return _gameManager.Difficulty switch
-            {
-                GameDifficulty.Hard => RandomSeconds(3, 6),
-                GameDifficulty.Medium => RandomSeconds(3, 5),
-                _ => RandomSeconds(2, 4)
-            };
+            var duration = _gameManager.Settings.CurrentDuration;
+
+            return RandomSeconds(duration.MinRedLight, duration.MaxRedLight);
         }
 
         private static TimeSpan RandomSeconds(double min, double max)

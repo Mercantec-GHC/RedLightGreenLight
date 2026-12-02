@@ -16,8 +16,7 @@ namespace RedLightGreenLight.Services
             }
         }
 
-        public int MaxPlayers { get; set; } = 5;
-        public GameDifficulty Difficulty { get; set; } = GameDifficulty.Easy;
+        public GameSettings Settings { get; set; } = new GameSettings();
 
         public GameState State { get; set; } = GameState.Waiting;
 
@@ -29,7 +28,7 @@ namespace RedLightGreenLight.Services
             _webSocketService = webSocketService;
             _logger = logger;
 
-            _logger.LogInformation($"Game manager created. Max players: {MaxPlayers}, difficulty: {Difficulty}.");
+            _logger.LogInformation($"Game manager created. Max players: {Settings.MaxPlayers}, difficulty: {Settings.Difficulty}.");
         }
 
         #region Player Management
@@ -50,24 +49,24 @@ namespace RedLightGreenLight.Services
                 if (IsGameStarted())
                 {
                     _logger.LogWarning($"Player {id} cannot join because the game has already started (state: {State}).");
-                    
+
                     return;
                 }
 
-                if (players.Count >= MaxPlayers)
+                if (players.Count >= Settings.MaxPlayers)
                 {
-                    _logger.LogWarning($"Player {id} cannot join because the maximum of {MaxPlayers} players is reached.");
-                    
+                    _logger.LogWarning($"Player {id} cannot join because the maximum of {Settings.MaxPlayers} players is reached.");
+
                     return;
                 }
 
                 var name = NameGenerator.Generate(players.Select(p => p.Name));
-                
+
                 players.Add(new Player(id, name));
 
                 _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerNameReceived, name));
 
-                _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{MaxPlayers}.");
+                _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{Settings.MaxPlayers}.");
             }
         }
 
@@ -89,7 +88,7 @@ namespace RedLightGreenLight.Services
                 if (player is null)
                 {
                     _logger.LogWarning($"Cannot mark player {playerId} as ready because they were not found.");
-                    
+
                     return;
                 }
 
@@ -107,11 +106,11 @@ namespace RedLightGreenLight.Services
                 if (player.State == PlayerState.Ready) return;
 
                 player.State = PlayerState.Ready;
-                
+
                 int readyCount = players.Count(p => p.State == PlayerState.Ready);
-                
-                allReady = players.Count >= 2 && readyCount == players.Count;
-                
+
+                allReady = readyCount == players.Count;
+
                 _logger.LogInformation($"Player {playerId} is ready. Ready players: {readyCount}/{players.Count}.");
             }
 
@@ -165,7 +164,7 @@ namespace RedLightGreenLight.Services
                 }
             }
 
-            _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{MaxPlayers}.");
+            _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{Settings.MaxPlayers}.");
 
             await EndGameIfNoPlayersLeftAsync();
         }
@@ -185,9 +184,9 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            if (Players.Count < 2)
+            if (Players.Count == 0)
             {
-                _logger.LogWarning($"Cannot start a game with less than 2 players (currently {Players.Count}).");
+                _logger.LogWarning("Cannot start a game without any players.");
 
                 return;
             }
@@ -366,8 +365,7 @@ namespace RedLightGreenLight.Services
                 players.Clear();
             }
 
-            MaxPlayers = 5;
-            Difficulty = GameDifficulty.Easy;
+            Settings = new GameSettings();
 
             State = GameState.Waiting;
 

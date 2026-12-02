@@ -57,6 +57,9 @@ void setup() {
 
   beginMqttConnection();
 
+  carrier.display.setRotation(0);
+  turnOffLeds();
+
   showScreenImage(3);
 }
 

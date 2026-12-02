@@ -80,7 +80,6 @@ void showScreenImage(int imageIndex, bool withOffset = false) {
 
   const ImageRef& img = images[imageIndex];
 
-  carrier.display.setRotation(0);
   carrier.display.fillScreen(ST77XX_BLACK);
 
   int scaledWidth = img.width * img.scale;

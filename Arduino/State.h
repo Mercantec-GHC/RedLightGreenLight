@@ -33,8 +33,7 @@ inline void eliminate() {
 
   printEventText("PlayerEliminated");
 
-  carrier.leds.clear();
-  carrier.leds.show();
+  turnOffLeds();
 }
 
 inline void onGameStarted() {
@@ -93,8 +92,7 @@ inline void onPlayerWon(JsonVariant data) {
     printEventText("PlayerWon", winnerName);
   }
 
-  carrier.leds.clear();
-  carrier.leds.show();
+  turnOffLeds();
 }
 
 inline void onGreenLight() {
@@ -158,8 +156,7 @@ inline void onReadyPressed() {
   if (playerReady) {
     playerReady = false;
     sendEvent("PlayerWaiting");
-    carrier.leds.clear();
-    carrier.leds.show();
+    turnOffLeds();
   } else {
     playerReady = true;
     sendEvent("PlayerReady");

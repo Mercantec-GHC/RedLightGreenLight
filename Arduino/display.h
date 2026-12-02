@@ -1,8 +1,13 @@
+#include "Adafruit_ST77xx.h"
 #include <string.h>
 #include <Arduino_MKRIoTCarrier.h>
 #include "Images.h"
 
 extern MKRIoTCarrier carrier;
+
+int textSize = 2;
+uint32_t textColor = ST77XX_WHITE;
+int lineStart = 120;
 
 const uint32_t colors[] = {
   0x004000, 0x404000, 0x400000, 0x000040
@@ -41,13 +46,32 @@ void showLedAll(int colorIndex) {
   carrier.leds.show();
 }
 
-void printLine(String text, int y) {
+void turnOffLeds() {
+  carrier.leds.clear();
+  carrier.leds.show();
+}
+
+void clearScreen() {
+  carrier.display.fillScreen(ST77XX_BLACK);
+}
+
+void printLine(String text, int y = lineStart, int size = textSize, uint32_t color = textColor) {
   text = text.substring(0, 20);
   int16_t x1, y1;
   uint16_t w, h;
+
+  lineStart = y,
+  textSize = size;
+  textColor = color;
+  carrier.display.setTextSize(textSize);
+  carrier.display.setTextColor(textColor);
+
+
   carrier.display.getTextBounds(text, 0, y, &x1, &y1, &w, &h);
   carrier.display.setCursor((240 - (int)w) / 2 - x1, y);
+
   carrier.display.print(text);
+  lineStart += textSize * 11;
 }
 
 void showScreenImage(int imageIndex, bool withOffset = false) {
@@ -83,51 +107,31 @@ void showScreenImage(int imageIndex, bool withOffset = false) {
 
 
 void printEventText(const char* event, const char* data = nullptr) {
-  carrier.display.fillScreen(ST77XX_BLACK);
+  clearScreen();
 
   if (strcmp(event, "GameOver") == 0) {
-    carrier.display.setTextSize(3);
-      carrier.display.setTextColor(ST77XX_RED);
-      printLine("Game Over", 70);
+    printLine("Game Over", 70, 3, ST77XX_RED);
+    printLine("No winner", 120, 2, ST77XX_WHITE);
+    printLine("was found");
 
-      carrier.display.setTextSize(2);
-      carrier.display.setTextColor(ST77XX_WHITE);
-      printLine("No winner", 120);
-      printLine("was found", 140);
   } else if (strcmp(event, "PlayerWon") == 0) {
     if (data == nullptr) {
-      carrier.display.setTextSize(4);
-      carrier.display.setTextColor(ST77XX_GREEN);
-      printLine("You won!", 100);
+      printLine("You won!", 100, 4, ST77XX_GREEN);
+
     } else {
-      carrier.display.setTextSize(3);
-      carrier.display.setTextColor(ST77XX_RED);
-      printLine("Game Over", 70);
-
-      carrier.display.setTextSize(2);
-      carrier.display.setTextColor(0x7BEF);
-      printLine("Winner", 120);
-
-      carrier.display.setTextColor(ST77XX_WHITE);
-      printLine(data, 140);
+      printLine("Game Over", 70, 3, ST77XX_RED);
+      printLine("Winner", 120, 2, 0x7BEF);
+      printLine(data, 140, 2, ST77XX_WHITE);
     }
   } else if (strcmp(event, "PlayerNameReceived") == 0) {
     showScreenImage(3, true);
 
-    carrier.display.setTextSize(2);
-    carrier.display.setTextColor(0x7BEF);
-    printLine("Name", 138);
-
-    carrier.display.setTextColor(ST77XX_WHITE);
-    printLine(data, 160);
+    printLine("Name", 138, 2, 0x7BEF);
+    printLine(data, 160, 2, ST77XX_WHITE);
   } else if (strcmp(event, "PlayerEliminated") == 0) {
-    carrier.display.setTextSize(3);
-    carrier.display.setTextColor(ST77XX_RED);
-    printLine("Eliminated", 70);
 
-    carrier.display.setTextSize(2);
-    carrier.display.setTextColor(ST77XX_WHITE);
-    printLine("You moved during", 120);
-    printLine("red light", 140);
+    printLine("Eliminated", 70, 3, ST77XX_RED);
+    printLine("You moved during", 120, 2, ST77XX_WHITE);
+    printLine("red light");
   }
 }

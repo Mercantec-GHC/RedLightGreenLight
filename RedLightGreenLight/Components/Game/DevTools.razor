@@ -16,7 +16,7 @@
             </div>
 
             <div class="devtools-actions">
-                @if (Players.Count < gameManager.MaxPlayers)
+                @if (Players.Count < gameManager.Settings.MaxPlayers)
                 {
                     <button class="btn btn-sm btn-outline-primary" @onclick="AddPlayerAsync"><Icon Name="plus" /> Add player</button>
                 }

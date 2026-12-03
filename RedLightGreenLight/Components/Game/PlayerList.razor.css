@@ -41,3 +41,10 @@
     font-weight: 700;
     color: var(--rl-deep);
 }
+
+    /* Spectators aren't in the game, so an outlined badge instead of a filled one */
+    .state.state-spectating {
+        padding: calc(0.2rem - 1px) calc(0.65rem - 1px);
+        border: 1px dashed var(--rl-muted);
+        color: var(--rl-muted);
+    }

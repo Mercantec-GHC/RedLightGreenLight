@@ -55,7 +55,8 @@
                         <span class="player-name" title="@player.Name">@player.Name</span>
 
                         <label class="devtools-distance" title="Fake signal strength to the router. Only shows the position, use the skull to eliminate.">
-                            <input type="range" class="form-range" min="@Player.FarRssi" max="@Player.GoalRssi"
+                            @* Lower signal strength is closer, so the slider is flipped to move right towards the goal *@
+                            <input type="range" class="form-range" min="@Player.GoalRssi" max="@Player.FarRssi" dir="rtl"
                                    value="@player.Rssi" disabled="@(player.State != PlayerState.Playing)"
                                    @oninput="e => MovePlayerAsync(player, e)" />
                             <span>@player.Rssi</span>

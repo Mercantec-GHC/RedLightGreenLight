@@ -21,9 +21,9 @@ struct ImageRef {
 };
 
 const ImageRef images[] = {
-  { green, 30, 30, 4 },
-  { yellow, 30, 30, 4 },
-  { red, 30, 30, 4 },
+  { green, 30, 30, 5 },
+  { yellow, 30, 30, 5 },
+  { red, 30, 30, 5 },
   { logo, 128, 128, 2 }
 };
 

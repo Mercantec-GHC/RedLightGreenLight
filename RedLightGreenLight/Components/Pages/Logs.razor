@@ -33,6 +33,11 @@
                 <option value="@category">@category</option>
             }
         </select>
+
+        <div class="form-check form-switch d-flex align-items-center gap-2 m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="hide-light-changes" @bind="hideLightChanges" />
+            <label class="form-check-label small" for="hide-light-changes">Hide light changes</label>
+        </div>
     </div>
 
     <div class="card shadow-sm">
@@ -54,7 +59,17 @@
                         <span class="text-muted text-nowrap">@entry.Date.ToLocalTime().ToString("HH:mm:ss")</span>
                         <span class="badge @GetBadgeColor(entry.Level)" style="min-width: 4.5rem;">@GetLevelName(entry.Level)</span>
                         <span class="text-muted text-nowrap" title="@entry.Category">@GetShortCategory(entry.Category)</span>
-                        <span class="text-break" style="flex: 1 1 20rem; min-width: 0;">@entry.Message</span>
+                        <span class="text-break" style="flex: 1 1 20rem; min-width: 0;">
+                            @entry.Message
+
+                            @if (entry.Details is not null)
+                            {
+                                <details class="mt-1">
+                                    <summary class="text-muted">Stack trace</summary>
+                                    <pre class="m-0 mt-1 small" style="white-space: pre-wrap;">@entry.Details</pre>
+                                </details>
+                            }
+                        </span>
                     </li>
                 }
             </ul>
@@ -65,6 +80,9 @@
 @code {
     private static readonly LogLevel[] FilterLevels = { LogLevel.Information, LogLevel.Warning, LogLevel.Error };
 
+    // A light change logs the change itself and the sending of the light event
+    private static readonly Regex LightChangePattern = new(@"^Light changed to |\b(GreenLight|YellowLight|RedLight)\b");
+
     private readonly List<LogEntry> entries = new();
 
     private LogLevel? filter;
@@ -73,9 +91,12 @@
 
     private string service = string.Empty;
 
+    private bool hideLightChanges;
+
     private IEnumerable<LogEntry> FilteredEntries => entries.Where(e =>
         (filter is null || NormalizeLevel(e.Level) == filter) &&
         (service == string.Empty || GetShortCategory(e.Category) == service) &&
+        (!hideLightChanges || !LightChangePattern.IsMatch(e.Message)) &&
         e.Message.Contains(search, StringComparison.OrdinalIgnoreCase));
 
     protected override void OnInitialized()

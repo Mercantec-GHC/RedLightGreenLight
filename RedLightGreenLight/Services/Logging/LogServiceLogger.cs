@@ -30,7 +30,7 @@ namespace RedLightGreenLight.Services.Logging
                 message += $" ({exception.Message})";
             }
 
-            _logService.Add(new LogEntry(DateTime.UtcNow, logLevel, _category, message));
+            _logService.Add(new LogEntry(DateTime.UtcNow, logLevel, _category, message, exception?.ToString()));
         }
     }
 }

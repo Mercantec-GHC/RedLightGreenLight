@@ -24,9 +24,7 @@ inline void savePosition(float x, float y, float z) {
 inline bool readMotion(float x, float y, float z) {
 
   // prevents movement checks when not Redlight
-  if (!gameHasStarted || !redLightActive || playerEliminated) {
-    return false;
-  }
+  if (playerState != Playing || !redLightActive) return false;
 
   // Calculate differences
   const float differenceX = fabsf(x - currentX);

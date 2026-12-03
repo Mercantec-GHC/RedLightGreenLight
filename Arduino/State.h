@@ -9,13 +9,19 @@
 #include "display.h"
 #include "signalStrength.h"
 
+enum PlayerState {
+  Waiting,
+  Ready,
+  Playing,
+  Lost,
+  Won,
+  Spectating
+};
+
 extern String playerName;
+extern PlayerState playerState;
 extern bool gameHasStarted;
-extern bool canOverwriteScreen;
-extern bool eliminationEnabled;
-extern bool playerEliminated;
 extern bool redLightActive;
-extern bool playerReady;
 
 // PlayerMoved is throttled so the broker isn't flooded while the player keeps moving
 extern unsigned long lastMovedSentAt;
@@ -27,8 +33,7 @@ unsigned long lastReadyPressed;
 inline void sendEvent(const char *event);
 
 inline void eliminate() {
-  playerEliminated = true;
-  eliminationEnabled = false;
+  playerState = Lost;
   redLightActive = false;
 
   printEventText("PlayerEliminated");
@@ -38,41 +43,38 @@ inline void eliminate() {
 
 inline void onGameStarted() {
   gameHasStarted = true;
-  canOverwriteScreen = false;
-  eliminationEnabled = false;
-  playerEliminated = false;
   redLightActive = false;
-  playerReady = false;
+
+  // Players who weren't ready when the game started can only watch
+  playerState = playerState == Ready ? Playing : Spectating;
+
   resetSignalStrength();
 }
 
 inline void onGameOver() {
   gameHasStarted = false;
-  canOverwriteScreen = true;
-  playerEliminated = false;
-  eliminationEnabled = false;
   redLightActive = false;
+  playerState = Lost;
 
   printEventText("GameOver");
 }
 
-inline void onPlayerNameReceived(JsonVariant data) {
-  const char *name = data.is<JsonObject>() ? (data["name"] | "Unknown") : (data | "Unknown");
+inline void onPlayerJoined(JsonVariant data) {
+  const char *name = data["name"] | "Unknown";
+  PlayerState state = static_cast<PlayerState>(data["state"] | 0);
 
   playerName = name;
+  playerState = state;
 
   Serial.print(deviceId);
   Serial.print(" received name ");
   Serial.print(name);
 
-  printEventText("PlayerNameReceived", name);
+  printEventText("PlayerJoined", name);
 }
 
 inline void onPlayerWon(JsonVariant data) {
   gameHasStarted = false;
-  canOverwriteScreen = true;
-  playerEliminated = false;
-  eliminationEnabled = false;
   redLightActive = false;
 
   // The server sends the winning Player object, but a plain name is accepted too
@@ -80,6 +82,8 @@ inline void onPlayerWon(JsonVariant data) {
   const char *winnerId = data.is<JsonObject>() ? (data["id"] | "") : "";
 
   bool isMe = deviceId == winnerId;
+
+  playerState = isMe ? Won : Lost;
 
   if (isMe) {
     Serial.println("You won the game!");
@@ -96,69 +100,61 @@ inline void onPlayerWon(JsonVariant data) {
 }
 
 inline void onGreenLight() {
-  if (!playerEliminated) {
-    eliminationEnabled = false;
-    redLightActive = false;
-    showLedAll(0);  // green
-    showScreenImage(0);
-  }
+  if (playerState == Lost) return;
+
+  redLightActive = false;
+
+  showLedAll(0);  // green
+  showScreenImage(0);
 }
 
 inline void onYellowLight() {
-  if (!playerEliminated) {
-    redLightActive = false;
-    eliminationEnabled = false;
-    showLedAll(1);  // yellow
-    showScreenImage(1);
-  }
+  if (playerState == Lost) return;
+
+  redLightActive = false;
+
+  showLedAll(1);  // yellow
+  showScreenImage(1);
 }
 
 inline void onRedLight() {
-  if (!playerEliminated) {
-    redLightActive = true;
-    eliminationEnabled = gameHasStarted && !playerEliminated;
-    showLedAll(2);  // red
-    showScreenImage(2);
-  }
+  if (playerState == Lost) return;
+
+  redLightActive = true;
+
+  showLedAll(2);  // red
+  showScreenImage(2);
 }
 
 inline void onPlayerEliminated(JsonVariant data) {
   // Events on this device's own topic have no data, broadcasts contain the eliminated device id
   const char *eliminatedId = data | "";
 
-  if (strlen(eliminatedId) > 0 && deviceId != eliminatedId) {
-    return;
-  }
+  if (strlen(eliminatedId) > 0 && deviceId != eliminatedId) return;
 
-  if (playerEliminated) {
-    return;
-  }
+  if (playerState != Playing) return;
 
   eliminate();
 }
 
 // Call when the 02 button is pressed
 inline void onReadyPressed() {
-  if (playerEliminated) return;
-
   if (gameHasStarted) return;
 
   if (millis() - lastReadyPressed < 500) return;
 
   lastReadyPressed = millis();
 
-  if (canOverwriteScreen) {
-    printEventText("PlayerNameReceived", playerName.c_str());
-
-    canOverwriteScreen = false;
+  if (playerState == Won || playerState == Lost) {
+    printEventText("PlayerJoined", playerName.c_str());
   }
 
-  if (playerReady) {
-    playerReady = false;
+  if (playerState == Ready) {
+    playerState = Waiting;
     sendEvent("PlayerWaiting");
     turnOffLeds();
   } else {
-    playerReady = true;
+    playerState = Ready;
     sendEvent("PlayerReady");
     showLedAll(3);
   }
@@ -167,9 +163,7 @@ inline void onReadyPressed() {
 
 // Call whenever readMotion() detects movement
 inline void onMotionDetected() {
-  if (!gameHasStarted || !eliminationEnabled || playerEliminated) {
-    return;
-  }
+  if (playerState != Playing || !redLightActive) return;
 
   sendEvent("PlayerEliminated");
   eliminate();

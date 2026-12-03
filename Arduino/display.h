@@ -20,13 +20,6 @@ struct ImageRef {
   int scale;
 };
 
-enum ImageIndex {
-  IMAGE_GREEN,
-  IMAGE_YELLOW,
-  IMAGE_RED,
-  IMAGE_LOGO
-};
-
 const ImageRef images[] = {
   { green, 30, 30, 4 },
   { yellow, 30, 30, 4 },
@@ -132,7 +125,7 @@ void printEventText(const char* event, const char* data = nullptr) {
     }
 
     drawButtonArrow("Start over");
-  } else if (strcmp(event, "PlayerNameReceived") == 0) {
+  } else if (strcmp(event, "PlayerJoined") == 0) {
     showScreenImage(3, true);
 
     printLine("Name", 138, 2, 0x7BEF);

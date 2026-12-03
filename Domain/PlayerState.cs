@@ -6,6 +6,7 @@
         Ready,
         Playing,
         Lost,
-        Won
+        Won,
+        Spectating
     }
 }

@@ -75,9 +75,7 @@ inline void beginMqttConnection() {
 // Connect to the router's WiFi. Blocks until connected, nothing works without it anyway.
 inline void ensureWifi() {
 
-  if (WiFi.status() == WL_CONNECTED) {
-    return;
-  }
+  if (WiFi.status() == WL_CONNECTED) return;
 
   Serial.println("Connecting to WiFi...");
 
@@ -155,9 +153,7 @@ inline void checkConnectionLost() {
 // Connect to MQTT broker
 inline bool ensureMqtt() {
 
-  if (mqtt.connected()) {
-    return true;
-  }
+  if (mqtt.connected()) return true;
 
   Serial.println("Connecting to MQTT broker...");
 
@@ -207,9 +203,7 @@ inline bool publishDocument(JsonDocument& document) {
     payload,
     sizeof(payload));
 
-  if (payloadSize == 0) {
-    return false;
-  }
+  if (payloadSize == 0) return false;
 
   // Publish message
   mqtt.beginMessage(arduinoDeviceTopic.c_str());
@@ -268,9 +262,7 @@ inline bool mqttConnectionLoop() {
   }
 
   // Connect MQTT
-  if (!ensureMqtt()) {
-    return false;
-  }
+  if (!ensureMqtt()) return false;
 
   // Process MQTT messages and keep connection alive
   mqtt.poll();

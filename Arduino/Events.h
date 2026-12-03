@@ -14,17 +14,13 @@ extern MKRIoTCarrier carrier;
 inline bool publishEvent(const char* eventName);
 
 inline void sendEvent(const char* event) {
-  if (event == nullptr || event[0] == '\0') {
-    return;
-  }
+  if (event == nullptr || event[0] == '\0') return;
 
   publishEvent(event);
 }
 
 inline void handleEvent(const char* event) {
-  if (event == nullptr) {
-    return;
-  }
+  if (event == nullptr) return;
 
   if (strcmp(event, "GameStarted") == 0) {
     onGameStarted();
@@ -59,7 +55,7 @@ inline void handleEvent(const char* event) {
 
       // Show Red Light, but don't eliminate without a valid baseline
       onRedLight();
-      eliminationEnabled = false;
+      redLightActive = false;
     }
   } else if (strcmp(event, "YellowLight") == 0) {
     onYellowLight();
@@ -70,12 +66,10 @@ inline void handleEvent(const char* event) {
 
 // Events which carry JSON data, such as PlayerWon and PlayerEliminated.
 inline void handleEvent(const char* event, JsonVariant data) {
-  if (event == nullptr) {
-    return;
-  }
+  if (event == nullptr) return;
 
-  if (strcmp(event, "PlayerNameReceived") == 0) {
-    onPlayerNameReceived(data);
+  if (strcmp(event, "PlayerJoined") == 0) {
+    onPlayerJoined(data);
   } else if (strcmp(event, "PlayerWon") == 0) {
     onPlayerWon(data);
   } else if (strcmp(event, "PlayerEliminated") == 0) {

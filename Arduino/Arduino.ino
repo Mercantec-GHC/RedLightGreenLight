@@ -28,12 +28,9 @@ bool mqttWasConnected = false;
 
 // Game state: one definition each.
 String playerName = "";
+PlayerState playerState = Waiting;
 bool gameHasStarted = false;
-bool canOverwriteScreen = false;
-bool eliminationEnabled = false;
-bool playerEliminated = false;
 bool redLightActive = false;
-bool playerReady = false;
 unsigned long lastMovedSentAt = 0;
 const unsigned long MOVED_INTERVAL_MS = 500;
 
@@ -85,7 +82,7 @@ void loop() {
   if (!mqttConnectionLoop()) return;
 
   // Send the signal strength to the router (the goal), so the server knows how close the player is
-  if (gameHasStarted && !playerEliminated) {
+  if (playerState == Playing) {
     reportSignalStrength();
   }
 

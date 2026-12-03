@@ -34,7 +34,6 @@ const ImageRef images[] = {
   { logo, 128, 128, 2 }
 };
 
-
 void showLedAll(int colorIndex) {
   carrier.leds.clear();
 
@@ -57,21 +56,30 @@ void clearScreen() {
 
 void printLine(String text, int y = lineStart, int size = textSize, uint32_t color = textColor) {
   text = text.substring(0, 20);
+
   int16_t x1, y1;
   uint16_t w, h;
 
   lineStart = y,
   textSize = size;
   textColor = color;
+
   carrier.display.setTextSize(textSize);
   carrier.display.setTextColor(textColor);
-
 
   carrier.display.getTextBounds(text, 0, y, &x1, &y1, &w, &h);
   carrier.display.setCursor((240 - (int)w) / 2 - x1, y);
 
   carrier.display.print(text);
+
   lineStart += textSize * 11;
+}
+
+void drawButtonArrow(const char* label, uint32_t color = 0x7BEF) {
+  carrier.display.fillTriangle(120, 6, 108, 20, 132, 20, color);
+  carrier.display.fillRect(116, 20, 9, 12, color);
+
+  printLine(label, 38, 2, color);
 }
 
 void showScreenImage(int imageIndex, bool withOffset = false) {
@@ -109,32 +117,31 @@ void printEventText(const char* event, const char* data = nullptr) {
   clearScreen();
 
   if (strcmp(event, "GameOver") == 0) {
-    printLine("Game Over", 70, 3, ST77XX_RED);
-    printLine("No winner", 110, 2, ST77XX_WHITE);
+    printLine("Game Over", 84, 3, ST77XX_RED);
+    printLine("No winner", 117, 2, ST77XX_WHITE);
     printLine("was found");
-    printLine("02 to start over", 160, 2, 0x7BEF);
 
+    drawButtonArrow("Start over");
   } else if (strcmp(event, "PlayerWon") == 0) {
     if (data == nullptr) {
-      printLine("You won!", 70, 4, ST77XX_GREEN);
-      printLine("02 to start over", 110, 2, 0x7BEF);
-
+      printLine("You won!", 104, 4, ST77XX_GREEN);
     } else {
-      printLine("Game Over", 70, 3, ST77XX_RED);
-      printLine("Winner", 110, 2, 0x7BEF);
-      printLine(data, 130, 2, ST77XX_WHITE);
-      printLine("02 to start over", 160, 2, 0x7BEF);
+      printLine("Game Over", 84, 3, ST77XX_RED);
+      printLine("Winner", 117, 2, 0x7BEF);
+      printLine(data, 139, 2, ST77XX_WHITE);
     }
+
+    drawButtonArrow("Start over");
   } else if (strcmp(event, "PlayerNameReceived") == 0) {
     showScreenImage(3, true);
 
-    printLine("02 for ready", 35, 2, 0x7BEF);
     printLine("Name", 138, 2, 0x7BEF);
     printLine(data, 160, 2, ST77XX_WHITE);
-  } else if (strcmp(event, "PlayerEliminated") == 0) {
 
-    printLine("Eliminated", 70, 3, ST77XX_RED);
-    printLine("You moved during", 120, 2, ST77XX_WHITE);
+    drawButtonArrow("Ready up");
+  } else if (strcmp(event, "PlayerEliminated") == 0) {
+    printLine("Eliminated", 84, 3, ST77XX_RED);
+    printLine("You moved during", 117, 2, ST77XX_WHITE);
     printLine("red light");
   }
 }

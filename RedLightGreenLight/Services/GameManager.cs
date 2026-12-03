@@ -168,6 +168,8 @@ namespace RedLightGreenLight.Services
             _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{Settings.MaxPlayers}.");
 
             await EndGameIfNoPlayersLeftAsync();
+
+            await StartGameIfAllReadyAsync();
         }
 
         #endregion
@@ -353,6 +355,18 @@ namespace RedLightGreenLight.Services
             _logger.LogInformation("No players are left. Ending the game.");
 
             await EndGameAsync();
+        }
+
+        private async Task StartGameIfAllReadyAsync()
+        {
+            if (IsGameStarted() || Players.Count == 0 || Players.Any(p => p.State != PlayerState.Ready))
+            {
+                return;
+            }
+            
+            _logger.LogInformation("All players are ready. Starting the game...");
+         
+            await StartGameAsync();
         }
 
         #endregion

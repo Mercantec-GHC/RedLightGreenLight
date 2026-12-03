@@ -46,13 +46,6 @@ namespace RedLightGreenLight.Services
                     return;
                 }
 
-                if (IsGameStarted())
-                {
-                    _logger.LogWarning($"Player {id} cannot join because the game has already started (state: {State}).");
-
-                    return;
-                }
-
                 if (players.Count >= Settings.MaxPlayers)
                 {
                     _logger.LogWarning($"Player {id} cannot join because the maximum of {Settings.MaxPlayers} players is reached.");

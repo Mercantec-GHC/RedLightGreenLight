@@ -4,9 +4,6 @@
 #include <ArduinoJson.h>
 #include <string.h>
 
-#include "display.h"
-#include "signalStrength.h"
-
 enum PlayerState {
   Waiting,
   Ready,
@@ -16,8 +13,12 @@ enum PlayerState {
   Spectating
 };
 
-extern String playerName;
 extern PlayerState playerState;
+
+#include "display.h"
+#include "signalStrength.h"
+
+extern String playerName;
 extern bool gameHasStarted;
 extern bool redLightActive;
 extern String deviceId;
@@ -48,9 +49,14 @@ inline void onGameStarted() {
 inline void onGameOver() {
   gameHasStarted = false;
   redLightActive = false;
-  playerState = Lost;
 
-  printEventText("GameOver");
+  if (playerState == Spectating) {
+    playerState = Lost;
+    printEventText("PlayerJoined", playerName.c_str());
+  } else {
+    playerState = Lost;
+    printEventText("GameOver");
+  }
 }
 
 inline void onPlayerJoined(JsonVariant data) {
@@ -94,7 +100,7 @@ inline void onPlayerWon(JsonVariant data) {
 }
 
 inline void onGreenLight() {
-  if (playerState == Lost) return;
+  if (playerState != Playing) return;
 
   redLightActive = false;
 
@@ -103,7 +109,7 @@ inline void onGreenLight() {
 }
 
 inline void onYellowLight() {
-  if (playerState == Lost) return;
+  if (playerState != Playing) return;
 
   redLightActive = false;
 
@@ -112,7 +118,7 @@ inline void onYellowLight() {
 }
 
 inline void onRedLight() {
-  if (playerState == Lost) return;
+  if (playerState != Playing) return;
 
   redLightActive = true;
 

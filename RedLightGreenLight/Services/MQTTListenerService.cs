@@ -41,7 +41,7 @@ namespace RedLightGreenLight.Services
 
                 try
                 {
-                    await HandleMessage(topic, e.ApplicationMessage.ConvertPayloadToString());
+                    await HandleMessage(topic, e.ApplicationMessage.ConvertPayloadToString() ?? string.Empty);
                 }
                 catch (Exception ex)
                 {

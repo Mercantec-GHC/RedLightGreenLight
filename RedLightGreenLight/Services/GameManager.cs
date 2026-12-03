@@ -56,7 +56,7 @@ namespace RedLightGreenLight.Services
                 var name = NameGenerator.Generate(players.Select(p => p.Name));
                 var state = IsGameStarted() ? PlayerState.Spectating : PlayerState.Waiting;
 
-                players.Add(new Player(id, name));
+                players.Add(new Player(id, name, state));
 
                 _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { name, state }));
 

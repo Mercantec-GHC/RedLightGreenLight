@@ -15,6 +15,19 @@ enum PlayerState {
 
 extern PlayerState playerState;
 
+// Same order as the PlayerState enum. The server sends the state as its name.
+const char* const playerStateNames[] = {
+  "Waiting", "Ready", "Playing", "Lost", "Won", "Spectating"
+};
+
+inline PlayerState parsePlayerState(const char *name) {
+  for (int i = 0; i <= Spectating; i++) {
+    if (strcmp(name, playerStateNames[i]) == 0) return static_cast<PlayerState>(i);
+  }
+
+  return Waiting;
+}
+
 #include "display.h"
 #include "signalStrength.h"
 
@@ -39,9 +52,7 @@ inline void eliminate() {
 inline void onGameStarted() {
   gameHasStarted = true;
   redLightActive = false;
-
-  // Players who weren't ready when the game started can only watch
-  playerState = playerState == Ready ? Playing : Spectating;
+  playerState = Playing;
 
   resetSignalStrength();
 }
@@ -61,7 +72,7 @@ inline void onGameOver() {
 
 inline void onPlayerJoined(JsonVariant data) {
   const char *name = data["name"] | "Unknown";
-  PlayerState state = static_cast<PlayerState>(data["state"] | 0);
+  const PlayerState state = parsePlayerState(data["state"] | "Waiting");
 
   playerName = name;
   playerState = state;
@@ -139,7 +150,7 @@ inline void onPlayerEliminated(JsonVariant data) {
 
 // Call when the 02 button is pressed
 inline void onReadyPressed() {
-  if (gameHasStarted) return;
+  if (gameHasStarted || playerState == Spectating) return;
 
   if (millis() - lastReadyPressed < 500) return;
 

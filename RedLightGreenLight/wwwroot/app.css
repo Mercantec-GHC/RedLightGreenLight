@@ -240,6 +240,11 @@ h1:focus {
     stroke: var(--rl-yellow);
 }
 
+.state-spectating {
+    background: var(--rl-panel-raised);
+    stroke: var(--rl-panel-raised);
+}
+
 .icon {
     vertical-align: -0.125em;
     flex-shrink: 0;

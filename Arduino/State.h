@@ -1,5 +1,3 @@
-#include "api/Common.h"
-#include "Adafruit_ST77xx.h"
 #pragma once
 
 #include <Arduino.h>
@@ -22,10 +20,6 @@ extern String playerName;
 extern PlayerState playerState;
 extern bool gameHasStarted;
 extern bool redLightActive;
-
-// PlayerMoved is throttled so the broker isn't flooded while the player keeps moving
-extern unsigned long lastMovedSentAt;
-extern const unsigned long MOVED_INTERVAL_MS;
 extern String deviceId;
 
 unsigned long lastReadyPressed;

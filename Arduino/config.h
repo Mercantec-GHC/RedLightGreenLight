@@ -5,9 +5,6 @@
 const char WIFI_SSID[] = "RedLightGreenLight";
 const char WIFI_PASS[] = "RedLight123";
 
-// Game configuration
-const bool USE_CASE = false;
-
 // MQTT configuration
 const char MQTT_HOST[] = "138.199.155.78";
 const uint16_t MQTT_PORT = 1883;

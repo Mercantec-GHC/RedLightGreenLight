@@ -3,8 +3,6 @@
 #include <WiFiNINA.h>
 #include <ArduinoMqttClient.h>
 #include <ArduinoJson.h>
-#include <vector>
-#include <SPI.h>
 
 #include "signalStrength.h"
 #include "Helpers.h"
@@ -31,16 +29,11 @@ String playerName = "";
 PlayerState playerState = Waiting;
 bool gameHasStarted = false;
 bool redLightActive = false;
-unsigned long lastMovedSentAt = 0;
-const unsigned long MOVED_INTERVAL_MS = 500;
 
 // Accelerometer values: latest sample and Red Light baseline.
 float currentX = 0.0f;
 float currentY = 0.0f;
 float currentZ = 0.0f;
-// float previousX = 0.0f;
-// float previousY = 0.0f;
-// float previousZ = 1.0f;
 float tolerance = 0.15f;
 
 void setup() {
@@ -92,14 +85,4 @@ void loop() {
   if (carrier.Buttons.onTouchDown(TOUCH2)) {
     onReadyPressed();
   }
-
-  // prints all movements for debuggin
-  // Serial.print("x ");
-  // Serial.print(x);
-  // Serial.print('\t');
-  // Serial.print("y ");
-  // Serial.print(y);
-  // Serial.print('\t');
-  // Serial.print("z ");
-  // Serial.println(z);
 }

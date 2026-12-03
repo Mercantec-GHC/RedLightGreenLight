@@ -4,7 +4,6 @@
 #include <WiFiNINA.h>
 #include <ArduinoMqttClient.h>
 #include <ArduinoJson.h>
-#include <time.h>
 #include "Helpers.h"
 #include "Config.h"
 

@@ -131,7 +131,11 @@ void printEventText(const char* event, const char* data = nullptr) {
     printLine("Name", 138, 2, 0x7BEF);
     printLine(data, 160, 2, ST77XX_WHITE);
 
-	if (playerState != Spectating) drawButtonArrow("Ready up");
+    if (playerState == Spectating) {
+      printLine("Spectating", 30, 2, 0x7BEF);
+    } else {
+      drawButtonArrow("Ready up");
+    }
   } else if (strcmp(event, "PlayerEliminated") == 0) {
     printLine("Eliminated", 84, 3, ST77XX_RED);
     printLine("You moved during", 117, 2, ST77XX_WHITE);

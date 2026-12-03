@@ -10,10 +10,11 @@
         public int Rssi { get; set; } = FarRssi;
         public PlayerState State { get; set; } = PlayerState.Waiting;
 
-        public Player(string id, string name)
+        public Player(string id, string name, PlayerState state)
         {
-            Name = name;
             Id = id;
+            Name = name;
+            State = state;
         }
     }
 }

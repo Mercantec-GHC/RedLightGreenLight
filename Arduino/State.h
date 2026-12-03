@@ -4,9 +4,6 @@
 #include <ArduinoJson.h>
 #include <string.h>
 
-#include "display.h"
-#include "signalStrength.h"
-
 enum PlayerState {
   Waiting,
   Ready,
@@ -16,8 +13,12 @@ enum PlayerState {
   Spectating
 };
 
-extern String playerName;
 extern PlayerState playerState;
+
+#include "display.h"
+#include "signalStrength.h"
+
+extern String playerName;
 extern bool gameHasStarted;
 extern bool redLightActive;
 extern String deviceId;

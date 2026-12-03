@@ -11,7 +11,6 @@
 #include "MovementDetectionAccelerometer.h"
 #include "Events.h"
 
-
 MKRIoTCarrier carrier;
 
 // MQTT objects and state: one definition each.

@@ -3,9 +3,9 @@
 
     <div class="pitch">
         <svg class="lanes" viewBox="0 0 100 100" preserveAspectRatio="none">
-            @for (int i = 0; i < Players.Count; i++)
+            @for (int i = 0; i < Racers.Count; i++)
             {
-                var player = Players[i];
+                var player = Racers[i];
                 double startX = GetStartX(i);
                 double progress = GetProgress(player);
                 double dotX = startX + (GoalX - startX) * progress;
@@ -20,25 +20,25 @@
             <Icon Name="flag" />
         </div>
 
-        @for (int i = 0; i < Players.Count; i++)
+        @for (int i = 0; i < Racers.Count; i++)
         {
-            var player = Players[i];
+            var player = Racers[i];
             double startX = GetStartX(i);
             double progress = GetProgress(player);
             double dotX = startX + (GoalX - startX) * progress;
             double dotY = StartY + (GoalY - StartY) * progress;
 
-            <div class="dot state-@player.State.ToString().ToLower() @(player.Id == HighlightedPlayerId ? "highlight" : "")" tabindex="0" style="left: @Invariant(dotX)%; top: @Invariant(dotY)%">
-                <span class="tip">@player.Name · @player.Rssi dBm</span>
-            </div>
+            <div class="dot state-@player.State.ToString().ToLower() @(player.Id == HighlightedPlayerId ? "highlight" : "")" style="left: @Invariant(dotX)%; top: @Invariant(dotY)%"></div>
+
+            <div class="name-box @(player.Id == HighlightedPlayerId ? "highlight" : "")" style="left: @Invariant(startX)%; top: @Invariant(StartY)%" title="@player.Name">@player.Name</div>
         }
 
-        @if (!Players.Any())
+        @if (!Racers.Any())
         {
             <p class="empty pitch-empty">Players show up here when they join.</p>
         }
 
-        @if (Players.FirstOrDefault(p => p.State == PlayerState.Won) is Player winner)
+        @if (Racers.FirstOrDefault(p => p.State == PlayerState.Won) is Player winner)
         {
             <div class="winner-banner"><Icon Name="trophy" /> @winner.Name wins!</div>
         }
@@ -49,19 +49,22 @@
     // Positions in percent. Players start at the bottom and move towards the goal at the top.
     private const double GoalX = 50;
     private const double GoalY = 8;
-    private const double StartY = 92;
+    private const double StartY = 84;
     private const double NotWonMaxProgress = 0.95;
 
     [Parameter, EditorRequired]
     public IReadOnlyList<Player> Players { get; set; } = [];
 
-    // Player whose dot shows its tooltip, e.g. when hovered in the player list
+    // Player whose dot is highlighted, e.g. when hovered in the player list
     [Parameter]
     public string? HighlightedPlayerId { get; set; }
 
+    // Spectators aren't in the game, so they aren't shown on the overview
+    private List<Player> Racers => Players.Where(p => p.State != PlayerState.Spectating).ToList();
+
     private double GetStartX(int index)
     {
-        return (index + 0.5) * 100 / Players.Count;
+        return (index + 0.5) * 100 / Racers.Count;
     }
 
     private double GetProgress(Player player)

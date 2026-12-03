@@ -241,8 +241,8 @@ h1:focus {
 }
 
 .state-spectating {
-    background: var(--rl-panel-raised);
-    stroke: var(--rl-panel-raised);
+    background: transparent;
+    stroke: var(--rl-muted);
 }
 
 .icon {

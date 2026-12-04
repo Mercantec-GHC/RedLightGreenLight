@@ -1,39 +1,152 @@
-html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+:root {
+    --rl-bg: #11131a;
+    --rl-deep: #0b0c11;
+    --rl-panel: #1b1e28;
+    --rl-panel-raised: #232735;
+    --rl-input: #0f1118;
+    --rl-border: #2a2e3b;
+    --rl-text: #e8eaf0;
+    --rl-muted: #8a90a2;
+    --rl-red-rgb: 255, 0, 0;
+    --rl-yellow-rgb: 255, 232, 0;
+    --rl-green-rgb: 0, 255, 0;
+    --rl-red: rgb(var(--rl-red-rgb));
+    --rl-yellow: rgb(var(--rl-yellow-rgb));
+    --rl-green: rgb(var(--rl-green-rgb));
+    --rl-blue: #60a5fa;
 }
 
-a, .btn-link {
-    color: #006bb7;
+/* Makes the Bootstrap based pages (tests, logs) use the same colors */
+[data-bs-theme="dark"] {
+    --bs-body-bg: var(--rl-bg);
+    --bs-body-color: var(--rl-text);
+    --bs-secondary-color: var(--rl-muted);
+    --bs-tertiary-bg: var(--rl-panel-raised);
+    --bs-border-color: var(--rl-border);
+    --bs-card-bg: var(--rl-panel);
+    --bs-link-color: var(--rl-blue);
+    --bs-link-color-rgb: 96, 165, 250;
+    --bs-link-hover-color: #93c5fd;
+    --bs-success: var(--rl-green);
+    --bs-danger: var(--rl-red);
+    --bs-warning: var(--rl-yellow);
+    --bs-success-rgb: var(--rl-green-rgb);
+    --bs-danger-rgb: var(--rl-red-rgb);
+    --bs-warning-rgb: var(--rl-yellow-rgb);
+    --bs-border-radius: 4px;
+    --bs-border-radius-sm: 3px;
+    --bs-border-radius-lg: 6px;
+    --bs-border-radius-xl: 6px;
+    --bs-border-radius-xxl: 6px;
+    --bs-border-radius-pill: 4px;
 }
 
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+html,
+body {
+    font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    background: var(--rl-bg);
+    color: var(--rl-text);
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+.card {
+    background: var(--rl-panel);
+    border-color: var(--rl-border);
+    overflow: hidden;
+}
+
+.card-header,
+.card-footer {
+    background: var(--rl-panel-raised);
+    border-color: var(--rl-border);
+}
+
+.list-group-item {
+    background: transparent;
+    border-color: var(--rl-border);
+}
+
+.form-control,
+.form-select {
+    background-color: var(--rl-input);
+    border-color: var(--rl-border);
+}
+
+.btn {
+    font-weight: 600;
+}
+
+.btn-success {
+    --btn-accent: var(--rl-green);
+}
+
+.btn-warning {
+    --btn-accent: var(--rl-yellow);
+}
+
+.btn-danger,
+.btn-outline-danger {
+    --btn-accent: var(--rl-red);
+}
+
+.btn-success,
+.btn-warning,
+.btn-danger,
+.btn-outline-danger {
+    --bs-btn-color: var(--rl-deep);
+    --bs-btn-bg: var(--btn-accent);
+    --bs-btn-border-color: var(--btn-accent);
+    --bs-btn-hover-color: var(--rl-deep);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--btn-accent) 85%, white);
+    --bs-btn-hover-border-color: var(--bs-btn-hover-bg);
+    --bs-btn-active-color: var(--rl-deep);
+    --bs-btn-active-bg: var(--btn-accent);
+    --bs-btn-active-border-color: var(--btn-accent);
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--btn-accent);
+    --bs-btn-bg: transparent;
+}
+
+.btn-outline-dark {
+    color: var(--rl-text);
+    border-color: var(--rl-border);
+}
+
+.btn-dark {
+    background: var(--rl-panel-raised);
+    border-color: var(--rl-border);
+}
+
+.btn:focus,
+.btn:active:focus,
+.btn-link.nav-link:focus,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    border-color: var(--rl-blue);
+    box-shadow: 0 0 0 0.2rem rgba(96, 165, 250, 0.35);
 }
 
 .content {
-    padding-top: 1.1rem;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
 }
 
 h1:focus {
     outline: none;
 }
 
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+.valid.modified:not([type="checkbox"]) {
+    outline: 1px solid var(--rl-green);
 }
 
 .invalid {
-    outline: 1px solid #e50000;
+    outline: 1px solid var(--rl-red);
 }
 
 .validation-message {
-    color: #e50000;
+    color: var(--rl-red);
 }
 
 .blazor-error-boundary {
@@ -43,18 +156,96 @@ h1:focus {
 }
 
     .blazor-error-boundary::after {
-        content: "An error has occurred."
+        content: "An error has occurred.";
     }
 
 .darker-border-checkbox.form-check-input {
     border-color: #929292;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+.form-floating > .form-control-plaintext::placeholder,
+.form-floating > .form-control::placeholder {
     color: var(--bs-secondary-color);
     text-align: end;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+.form-floating > .form-control-plaintext:focus::placeholder,
+.form-floating > .form-control:focus::placeholder {
     text-align: start;
+}
+
+/* Shared by the game components */
+
+.panel {
+    background: var(--rl-panel);
+    border: 1px solid var(--rl-border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+}
+
+.panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.9rem;
+}
+
+.panel-title {
+    margin: 0 0 0.9rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rl-muted);
+}
+
+.panel-heading .panel-title {
+    margin: 0;
+}
+
+.empty {
+    margin: 0;
+    color: var(--rl-muted);
+    font-style: italic;
+}
+
+.player-name {
+    font-weight: 600;
+}
+
+/* Player state colours, used as background for badges and dots and as stroke for trails */
+.state-waiting {
+    background: var(--rl-muted);
+    stroke: var(--rl-muted);
+}
+
+.state-ready {
+    background: var(--rl-blue);
+    stroke: var(--rl-blue);
+}
+
+.state-playing {
+    background: var(--rl-green);
+    stroke: var(--rl-green);
+}
+
+.state-lost {
+    background: var(--rl-red);
+    stroke: var(--rl-red);
+}
+
+.state-won {
+    background: var(--rl-yellow);
+    stroke: var(--rl-yellow);
+}
+
+.state-spectating {
+    background: transparent;
+    stroke: var(--rl-muted);
+}
+
+.icon {
+    vertical-align: -0.125em;
+    flex-shrink: 0;
 }

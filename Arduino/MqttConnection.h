@@ -4,7 +4,6 @@
 #include <WiFiNINA.h>
 #include <ArduinoMqttClient.h>
 #include <ArduinoJson.h>
-#include <time.h>
 #include "Helpers.h"
 #include "Config.h"
 
@@ -18,10 +17,6 @@ extern String serverAllTopic;
 extern String serverDeviceTopic;
 extern String arduinoStatusTopic;
 extern String arduinoDeviceTopic;
-extern unsigned long lastWifiAttempt;
-extern unsigned long lastMqttAttempt;
-extern bool wifiAttempted;
-extern bool mqttAttempted;
 extern bool mqttWasConnected;
 
 // Handle arduino MQTT messages
@@ -67,8 +62,8 @@ void onMqttMessage(int messageSize) {
 // Initialize MQTT configuration
 inline void beginMqttConnection() {
 
+  // A long keep alive, so a slow WiFi moment doesn't make the broker drop the player.
   mqtt.setKeepAliveInterval(MQTT_KEEP_ALIVE_MS);
-  mqtt.setConnectionTimeout(5000);
 
   mqtt.onMessage(onMqttMessage);
 
@@ -76,27 +71,20 @@ inline void beginMqttConnection() {
 }
 
 
-// Check WiFi connection and reconnect if needed
-inline bool ensureWifi() {
+// Connect to the router's WiFi. Blocks until connected, nothing works without it anyway.
+inline void ensureWifi() {
 
-  if (WiFi.status() == WL_CONNECTED) {
-    return true;
+  if (WiFi.status() == WL_CONNECTED) return;
+
+  Serial.println("Connecting to WiFi...");
+
+  while (WiFi.begin(WIFI_SSID, WIFI_PASS) != WL_CONNECTED) {
+    Serial.println("WiFi failed. Retrying...");
+    delay(WIFI_RETRY_MS);
   }
 
-  const unsigned long currentTime = millis();
-
-  if (
-    !wifiAttempted || currentTime - lastWifiAttempt >= WIFI_RECONNECT_INTERVAL_MS) {
-
-    Serial.println("Connecting to WiFi...");
-
-    WiFi.begin(WIFI_SSID, WIFI_PASS);
-
-    lastWifiAttempt = currentTime;
-    wifiAttempted = true;
-  }
-
-  return false;
+  Serial.print("WiFi connected: ");
+  Serial.println(WiFi.localIP());
 }
 
 
@@ -122,10 +110,10 @@ inline void buildTopics() {
 
   deviceId = "mkr-" + String(macAddress);
 
-  serverAllTopic = "server/all/events";
-  serverDeviceTopic = "server/" + deviceId + "/events";
-  arduinoStatusTopic = "arduino/" + deviceId + "/status";
-  arduinoDeviceTopic = "arduino/" + deviceId + "/events";
+  serverAllTopic = "rlgl-server/all/events";
+  serverDeviceTopic = "rlgl-server/" + deviceId + "/events";
+  arduinoStatusTopic = "rlgl-arduino/" + deviceId + "/status";
+  arduinoDeviceTopic = "rlgl-arduino/" + deviceId + "/events";
 
   // Set MQTT client ID
   mqtt.setId(deviceId);
@@ -164,22 +152,9 @@ inline void checkConnectionLost() {
 // Connect to MQTT broker
 inline bool ensureMqtt() {
 
-  if (mqtt.connected()) {
-    return true;
-  }
-
-  const unsigned long currentTime = millis();
-
-  if (mqttAttempted && currentTime - lastMqttAttempt < MQTT_RECONNECT_INTERVAL_MS) {
-    return false;
-  }
+  if (mqtt.connected()) return true;
 
   Serial.println("Connecting to MQTT broker...");
-
-  mqttAttempted = true;
-  lastMqttAttempt = currentTime;
-
-  mqtt.setKeepAliveInterval(5 * 1000);  // ms, how often the broker expects a sign of life
 
   mqtt.beginWill(arduinoStatusTopic, true, 1);  // topic, retain, QoS
   mqtt.print("offline");
@@ -204,22 +179,20 @@ inline bool ensureMqtt() {
   Serial.print("MQTT connection failed: ");
   Serial.println(mqtt.connectError());
 
+  delay(MQTT_RETRY_MS);
+
   return false;
 }
 
 
 // Publish an event to backend
-inline bool publishEvent(const char* eventName) {
+inline bool publishDocument(JsonDocument& document) {
 
   if (!mqtt.connected()) {
     Serial.println("Cannot publish: MQTT disconnected");
     return false;
   }
 
-  // Create JSON event
-  StaticJsonDocument<192> document;
-
-  document["event"] = eventName;
   document["date"] = getUTCTimestamp();
 
   char payload[192];
@@ -229,9 +202,7 @@ inline bool publishEvent(const char* eventName) {
     payload,
     sizeof(payload));
 
-  if (payloadSize == 0) {
-    return false;
-  }
+  if (payloadSize == 0) return false;
 
   // Publish message
   mqtt.beginMessage(arduinoDeviceTopic.c_str());
@@ -240,7 +211,17 @@ inline bool publishEvent(const char* eventName) {
     (const uint8_t*)payload,
     payloadSize);
 
-  bool success = mqtt.endMessage();
+  return mqtt.endMessage();
+}
+
+
+inline bool publishEvent(const char* eventName) {
+
+  StaticJsonDocument<192> document;
+
+  document["event"] = eventName;
+
+  bool success = publishDocument(document);
 
   if (success) {
 
@@ -252,17 +233,27 @@ inline bool publishEvent(const char* eventName) {
 }
 
 
+// Publish an event with a number as data. Not printed, because it is sent every second.
+inline bool publishEvent(const char* eventName, int data) {
 
-// Main MQTT connection handler
-inline void mqttConnectionLoop() {
+  StaticJsonDocument<192> document;
+
+  document["event"] = eventName;
+  document["data"] = data;
+
+  return publishDocument(document);
+}
+
+
+
+// Main MQTT connection handler. Returns true when connected to the broker.
+inline bool mqttConnectionLoop() {
 
   // Check for lost MQTT connection
   checkConnectionLost();
 
   // Connect WiFi
-  if (!ensureWifi()) {
-    return;
-  }
+  ensureWifi();
 
   // Generate device ID and topics
   if (!deviceId.length()) {
@@ -270,10 +261,10 @@ inline void mqttConnectionLoop() {
   }
 
   // Connect MQTT
-  if (!ensureMqtt()) {
-    return;
-  }
+  if (!ensureMqtt()) return false;
 
   // Process MQTT messages and keep connection alive
   mqtt.poll();
+
+  return true;
 }

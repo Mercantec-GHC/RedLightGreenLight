@@ -1,0 +1,205 @@
+﻿@inject GameManager gameManager
+
+<div class="devtools">
+    <button class="devtools-toggle @(isOpen ? "open" : "")" @onclick="() => isOpen = !isOpen">
+        <Icon Name="wrench" /> Dev tools
+    </button>
+
+    @if (isOpen)
+    {
+        <div class="devtools-backdrop" @onclick="() => isOpen = false"></div>
+
+        <div class="devtools-popover">
+            <div class="devtools-header">
+                <strong><Icon Name="wrench" /> Dev tools</strong>
+                <button class="btn-close btn-close-white" title="Close" @onclick="() => isOpen = false"></button>
+            </div>
+
+            <div class="devtools-actions">
+                @if (Players.Count < gameManager.Settings.MaxPlayers)
+                {
+                    <button class="btn btn-sm btn-outline-primary" @onclick="AddPlayerAsync"><Icon Name="plus" /> Add player</button>
+                }
+
+                @if (gameManager.IsGameStarted())
+                {
+                    <button class="btn btn-sm btn-outline-danger" @onclick="ForceStopGameAsync"><Icon Name="stop" /> Force stop</button>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-warning" @onclick="ForceStartGameAsync"><Icon Name="play" /> Force start</button>
+                }
+
+                <button class="btn btn-sm btn-outline-secondary" @onclick="ResetAsync"><Icon Name="reset" /> Reset</button>
+            </div>
+
+            <div class="devtools-links">
+                <a href="websocket"><Icon Name="antenna" /> WebSocket test</a>
+                <a href="logs"><Icon Name="logs" /> Logs</a>
+            </div>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <p class="devtools-message">@message</p>
+            }
+
+            @if (!Players.Any())
+            {
+                <p class="empty">No players yet.</p>
+            }
+
+            <ul class="devtools-players">
+                @foreach (var player in Players)
+                {
+                    <li>
+                        <span class="player-name" title="@player.Name">@player.Name</span>
+
+                        <label class="devtools-distance" title="Fake signal strength to the router. Only shows the position, use the skull to eliminate.">
+                            @* Lower signal strength is closer, so the slider is flipped to move right towards the goal *@
+                            <input type="range" class="form-range" min="@Player.GoalRssi" max="@Player.FarRssi" dir="rtl"
+                                   value="@player.Rssi" disabled="@(player.State != PlayerState.Playing)"
+                                   @oninput="e => MovePlayerAsync(player, e)" />
+                            <span>@player.Rssi</span>
+                        </label>
+
+                        <div class="devtools-player-actions">
+                            @switch (player.State)
+                            {
+                                case PlayerState.Waiting:
+                                    <button class="btn btn-sm btn-primary" @onclick="() => MarkPlayerAsReadyAsync(player)">Ready</button>
+                                    break;
+                                case PlayerState.Ready:
+                                    <button class="btn btn-sm btn-secondary" @onclick="() => MarkPlayerAsWaitingAsync(player)">Unready</button>
+                                    break;
+                                case PlayerState.Playing:
+                                    <button class="btn btn-sm btn-outline-danger" title="Eliminate" @onclick="() => EliminatePlayerAsync(player)"><Icon Name="skull" /></button>
+                                    <button class="btn btn-sm btn-success" title="Winner" @onclick="() => DeclareWinnerAsync(player)"><Icon Name="trophy" /></button>
+                                    break;
+                            }
+
+                            <button class="btn btn-sm btn-outline-danger" title="Remove player" @onclick="() => RemovePlayerAsync(player)"><Icon Name="x" /></button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>
+
+@code {
+    // Passing the list makes the dev tools re-render when the page does, e.g. when a player joins
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Player> Players { get; set; } = [];
+
+    // Lets the page update the rest of the game after an action
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private bool isOpen;
+    private string message = string.Empty;
+
+    // Works like a player walking: the same signal strength update a real Arduino sends
+    private async Task MovePlayerAsync(Player player, ChangeEventArgs e)
+    {
+        if (player.State != PlayerState.Playing || !int.TryParse(e.Value?.ToString(), out int value))
+        {
+            return;
+        }
+
+        await gameManager.PlayerMovedAsync(player.Id, value);
+
+        if (player.State == PlayerState.Won)
+        {
+            await ChangedAsync($"{player.Name} reached the goal.");
+
+            return;
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task AddPlayerAsync()
+    {
+        gameManager.AddPlayer(Guid.NewGuid().ToString());
+
+        await ChangedAsync("Player added.");
+    }
+
+    private async Task RemovePlayerAsync(Player player)
+    {
+        await gameManager.RemovePlayerAsync(player.Id);
+
+        await ChangedAsync($"{player.Name} removed.");
+    }
+
+    private async Task MarkPlayerAsReadyAsync(Player player)
+    {
+        await gameManager.MarkPlayerAsReadyAsync(player.Id);
+
+        await ChangedAsync($"{player.Name} is ready.");
+    }
+
+    private async Task MarkPlayerAsWaitingAsync(Player player)
+    {
+        await gameManager.MarkPlayerAsWaitingAsync(player.Id);
+
+        await ChangedAsync($"{player.Name} is waiting.");
+    }
+
+    private async Task EliminatePlayerAsync(Player player)
+    {
+        await gameManager.EliminatePlayerAsync(player.Id);
+
+        await ChangedAsync($"{player.Name} was eliminated.");
+    }
+
+    private async Task DeclareWinnerAsync(Player player)
+    {
+        await gameManager.PlayerWon(player);
+
+        await ChangedAsync($"{player.Name} won the game.");
+    }
+
+    private async Task ForceStartGameAsync()
+    {
+        ResetPositions();
+
+        await Task.WhenAll(gameManager.Players.Select(p => gameManager.MarkPlayerAsReadyAsync(p.Id)));
+
+        await ChangedAsync("Game force started.");
+    }
+
+    private async Task ForceStopGameAsync()
+    {
+        ResetPositions();
+
+        gameManager.State = GameState.Waiting;
+
+        await Task.WhenAll(gameManager.Players.Select(p => gameManager.MarkPlayerAsWaitingAsync(p.Id)));
+
+        await ChangedAsync("Game force stopped.");
+    }
+
+    private async Task ResetAsync()
+    {
+        gameManager.Reset();
+
+        await ChangedAsync("Game reset.");
+    }
+
+    // Moves the fake players back to the start. Real players send their signal strength again within a second.
+    private void ResetPositions()
+    {
+        foreach (var player in gameManager.Players)
+        {
+            player.Rssi = Player.FarRssi;
+        }
+    }
+
+    private async Task ChangedAsync(string newMessage)
+    {
+        message = newMessage;
+
+        await OnChanged.InvokeAsync();
+    }
+}

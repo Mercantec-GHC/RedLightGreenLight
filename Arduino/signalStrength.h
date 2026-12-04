@@ -1,27 +1,29 @@
-std::vector<int> signalStrengths;
-unsigned long lastCall = 0;
+#pragma once
 
-void averageStrength(unsigned long now, int &strenghtAverage) {
-  if (now - lastCall <= 100) return;
-  lastCall = now;
+#include <Arduino.h>
+#include <WiFiNINA.h>
+#include "config.h"
 
-  long strength = WiFi.RSSI() * -1;
-  signalStrengths.push_back(strength);
-  
-  Serial.print(".");
+inline bool publishEvent(const char* eventName, int data);
 
-  if (signalStrengths.size() == 10) {
-    int sum = 0;
-    for (int signalStrength : signalStrengths) {
-      sum += signalStrength;
-      
-    }
-    Serial.println();
+int lastSentRssi = 80;
+unsigned long lastRssiSample = 0;
 
-    strenghtAverage = sum / signalStrengths.size();
-    signalStrengths.clear();
+inline void resetSignalStrength() {
+  lastSentRssi = 80;
+}
 
-    Serial.print("Average strength: ");
-    Serial.println(strenghtAverage);
+inline void reportSignalStrength() {
+  const unsigned long now = millis();
+
+  if (now - lastRssiSample < RSSI_SAMPLE_INTERVAL_MS) return;
+  lastRssiSample = now;
+
+  int rssi = -WiFi.RSSI();
+
+  if (rssi >= lastSentRssi) return;
+
+  if (publishEvent("PlayerMoved", rssi)) {
+    lastSentRssi = rssi;
   }
 }

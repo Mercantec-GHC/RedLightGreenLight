@@ -9,12 +9,10 @@ namespace Domain
         RedLight,
         PlayerJoined,
         PlayerLeft,
-        PlayerIsGoal,
         PlayerReady,
         PlayerWaiting,
         PlayerMoved,
         PlayerEliminated,
-        PlayerWon,
-        Goal
+        PlayerWon
     }
 }

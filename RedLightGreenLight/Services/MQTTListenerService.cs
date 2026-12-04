@@ -1,3 +1,4 @@
+using MQTTnet.Formatter;
 using System.Text.Json;
 using Domain;
 using MQTTnet;
@@ -6,8 +7,8 @@ namespace RedLightGreenLight.Services
 {
     public class MQTTListenerService : BackgroundService
     {
-        private const string EventsTopic = "arduino/+/events";
-        private const string StatusTopic = "arduino/+/status";
+        private const string EventsTopic = "rlgl-arduino/+/events";
+        private const string StatusTopic = "rlgl-arduino/+/status";
 
         private readonly string _host;
         private readonly int _port;
@@ -38,11 +39,9 @@ namespace RedLightGreenLight.Services
             {
                 string topic = e.ApplicationMessage.Topic;
 
-                _logger.LogInformation($"MQTT message received on {topic}.");
-
                 try
                 {
-                    await HandleMessage(topic, e.ApplicationMessage.ConvertPayloadToString());
+                    await HandleMessage(topic, e.ApplicationMessage.ConvertPayloadToString() ?? string.Empty);
                 }
                 catch (Exception ex)
                 {
@@ -62,6 +61,8 @@ namespace RedLightGreenLight.Services
 
             var options = new MqttClientOptionsBuilder()
                 .WithTcpServer(_host, _port)
+                // The public broker only supports MQTT 3.1.1, MQTTnet uses MQTT 5 by default
+                .WithProtocolVersion(MqttProtocolVersion.V311)
                 .WithClientId($"RedLightGreenLight-Listener-{Guid.NewGuid()}")
                 .Build();
 
@@ -178,8 +179,6 @@ namespace RedLightGreenLight.Services
         {
             WebSocketEvent? webSocketEvent;
 
-            _logger.LogInformation($"Attempting to deserialize event from device {deviceId} with payload: {payload}");
-
             try
             {
                 webSocketEvent = JsonSerializer.Deserialize<WebSocketEvent>(payload, WebSocketService.JsonOptions);
@@ -198,17 +197,18 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            _logger.LogInformation($"Device {deviceId} sent {webSocketEvent.Event}.");
+            // Signal strength arrives many times a second, so it is handled without logging
+            if (webSocketEvent.Event == GameEvent.PlayerMoved && webSocketEvent.Data is JsonElement { ValueKind: JsonValueKind.Number } data && data.TryGetInt32(out int rssi))
+            {
+                await _gameManager.PlayerMovedAsync(deviceId, rssi);
+
+                return;
+            }
+
+            _logger.LogInformation($"Device {deviceId} sent {webSocketEvent.Event} with payload: {payload}");
 
             switch (webSocketEvent.Event)
             {
-                case GameEvent.Goal:
-                    await _gameManager.ConvertPlayerToGoalAsync(deviceId);
-
-                    _logger.LogInformation($"Device {deviceId} registered as the goal.");
-                    
-                    break;
-
                 case GameEvent.PlayerReady:
                     await _gameManager.MarkPlayerAsReadyAsync(deviceId);
 
@@ -224,6 +224,7 @@ namespace RedLightGreenLight.Services
                     break;
 
                 case GameEvent.PlayerMoved:
+                    // Movement from the accelerometer, which has no signal strength
                     await _gameManager.PlayerMovedAsync(deviceId);
 
                     _logger.LogInformation($"Device {deviceId} moved at {webSocketEvent.Date:O}");

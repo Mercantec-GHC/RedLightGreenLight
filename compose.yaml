@@ -1,0 +1,27 @@
+services:
+  webapp:
+    build:
+      context: .
+      dockerfile: RedLightGreenLight/Dockerfile
+    environment:
+      Mqtt__Host: ${RLGL_MQTT_HOST:?Set RLGL_MQTT_HOST in .env}
+      Mqtt__Port: ${RLGL_MQTT_PORT:-1883}
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.rlgl-web.rule: "Host(`${RLGL_WEB_HOST:-rlgl.mercantec.tech}`)"
+      traefik.http.routers.rlgl-web.entrypoints: web
+      traefik.http.routers.rlgl-web.service: rlgl-web
+      traefik.http.services.rlgl-web.loadbalancer.server.port: "8080"
+    networks:
+      - default
+      - dokploy-network
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${RLGL_SUBNET:-10.42.112.0/28}
+  dokploy-network:
+    external: true

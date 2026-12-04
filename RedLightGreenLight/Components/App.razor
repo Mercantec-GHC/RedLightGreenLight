@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 
 <head>
     <meta charset="utf-8" />
@@ -10,7 +10,12 @@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["RedLightGreenLight.styles.css"]" />
     <ImportMap />
-    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" href="@Assets["favicon.ico"]" sizes="16x16 32x32" />
+    <link rel="icon" type="image/png" sizes="32x32" href="@Assets["favicon.png"]" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="@Assets["favicon.svg"]" />
+    <link rel="apple-touch-icon" sizes="180x180" href="@Assets["icons/apple-touch-icon.png"]" />
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#11131a" />
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 

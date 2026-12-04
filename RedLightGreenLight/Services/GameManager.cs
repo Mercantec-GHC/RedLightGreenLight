@@ -1,16 +1,22 @@
-﻿using Domain;
+using Domain;
 
 namespace RedLightGreenLight.Services
 {
     public class GameManager
     {
-        private List<Player> players { get; set; } = new List<Player>();
-        public IReadOnlyList<Player> Players => players.AsReadOnly();
+        private readonly List<Player> players = new();
+        public IReadOnlyList<Player> Players
+        {
+            get
+            {
+                lock (players)
+                {
+                    return players.ToArray();
+                }
+            }
+        }
 
-        public Goal? Goal { get; private set; }
-
-        public int MaxPlayers { get; set; } = 5;
-        public GameDifficulty Difficulty { get; set; } = GameDifficulty.Easy;
+        public GameSettings Settings { get; set; } = new GameSettings();
 
         public GameState State { get; set; } = GameState.Waiting;
 
@@ -22,7 +28,7 @@ namespace RedLightGreenLight.Services
             _webSocketService = webSocketService;
             _logger = logger;
 
-            _logger.LogInformation($"Game manager created. Max players: {MaxPlayers}, difficulty: {Difficulty}.");
+            _logger.LogInformation($"Game manager created. Max players: {Settings.MaxPlayers}, difficulty: {Settings.Difficulty}.");
         }
 
         #region Player Management
@@ -31,83 +37,81 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Player {id} is trying to join the game.");
 
-            if (Goal?.Id == id || players.Exists(p => p.Id == id))
+            lock (players)
             {
-                _logger.LogInformation($"Device {id} is already in the game.");
+                if (players.Any(p => p.Id == id))
+                {
+                    _logger.LogInformation($"Device {id} is already in the game.");
 
-                return;
+                    return;
+                }
+
+                if (players.Count >= Settings.MaxPlayers)
+                {
+                    _logger.LogWarning($"Player {id} cannot join because the maximum of {Settings.MaxPlayers} players is reached.");
+
+                    return;
+                }
+
+                var name = NameGenerator.Generate(players.Select(p => p.Name));
+                var state = IsGameStarted() ? PlayerState.Spectating : PlayerState.Waiting;
+
+                players.Add(new Player(id, name, state));
+
+                _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { name, state }));
+
+                _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{Settings.MaxPlayers}.");
             }
-
-            if (IsGameStarted())
-            {
-                _logger.LogWarning($"Player {id} cannot join because the game has already started (state: {State}).");
-
-                return;
-            }
-
-            if (Players.Count >= MaxPlayers)
-            {
-                _logger.LogWarning($"Player {id} cannot join because the maximum of {MaxPlayers} players is reached.");
-
-                return;
-            }
-
-            players.Add(new Player(id));
-
-            _logger.LogInformation($"Player {id} joined the game. Players: {Players.Count}/{MaxPlayers}.");
-        }
-
-        public async Task ConvertPlayerToGoalAsync(string id)
-        {
-            _logger.LogInformation($"Converting player {id} to the goal.");
-
-            var player = Players.FirstOrDefault(p => p.Id == id);
-
-            if (player is null)
-            {
-                _logger.LogWarning($"Player {id} cannot be the goal because they are not in the game.");
-
-                return;
-            }
-
-            players.Remove(player);
-
-            Goal = new Goal(id);
-
-            _logger.LogInformation($"Player {id} is now the goal. Remaining players: {Players.Count}.");
-
-            await _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerIsGoal));
-
-            await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerIsGoal, id));
         }
 
         public async Task MarkPlayerAsReadyAsync(string playerId)
         {
-            if (IsGameStarted())
-            {
-                _logger.LogWarning($"Cannot mark player {playerId} as ready because the game is running.");
+            bool allReady;
 
-                return;
+            lock (players)
+            {
+                if (IsGameStarted())
+                {
+                    _logger.LogWarning($"Cannot mark player {playerId} as ready because the game is running.");
+
+                    return;
+                }
+
+                var player = players.FirstOrDefault(p => p.Id == playerId);
+
+                if (player is null)
+                {
+                    _logger.LogWarning($"Cannot mark player {playerId} as ready because they were not found.");
+
+                    return;
+                }
+
+                if (State == GameState.Finished)
+                {
+                    foreach (var participant in players)
+                    {
+                        participant.State = PlayerState.Waiting;
+                        participant.Rssi = Player.FarRssi;
+                    }
+
+                    State = GameState.Waiting;
+                }
+
+                if (player.State == PlayerState.Ready) return;
+
+                player.State = PlayerState.Ready;
+
+                int readyCount = players.Count(p => p.State == PlayerState.Ready);
+
+                allReady = readyCount == players.Count;
+
+                _logger.LogInformation($"Player {playerId} is ready. Ready players: {readyCount}/{players.Count}.");
             }
 
-            var player = Players.FirstOrDefault(p => p.Id == playerId);
-
-            if (player is null)
-            {
-                _logger.LogWarning($"Cannot mark player {playerId} as ready because they were not found.");
-
-                return;
-            }
-
-            player.State = PlayerState.Ready;
-
-            int readyCount = Players.Count(p => p.State == PlayerState.Ready);
-
-            _logger.LogInformation($"Player {playerId} is ready. Ready players: {readyCount}/{Players.Count}.");
 
             await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerReady, playerId));
 
-            if (readyCount != Players.Count)
+            if (!allReady)
             {
                 return;
             }
@@ -144,23 +148,21 @@ namespace RedLightGreenLight.Services
 
         public async Task RemovePlayerAsync(string playerId)
         {
-            if (Goal?.Id == playerId)
+            lock (players)
             {
-                _logger.LogWarning($"The goal {playerId} disconnected. The goal is not removed automatically.");
+                if (players.RemoveAll(p => p.Id == playerId) == 0)
+                {
+                    _logger.LogWarning($"Cannot remove player {playerId} because they were not found.");
 
-                return;
+                    return;
+                }
             }
 
-            if (players.RemoveAll(p => p.Id == playerId) == 0)
-            {
-                _logger.LogWarning($"Cannot remove player {playerId} because they were not found.");
-
-                return;
-            }
-
-            _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{MaxPlayers}.");
+            _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{Settings.MaxPlayers}.");
 
             await EndGameIfNoPlayersLeftAsync();
+
+            await StartGameIfAllReadyAsync();
         }
 
         #endregion
@@ -178,16 +180,9 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            if (Goal is null)
+            if (Players.Count == 0)
             {
-                _logger.LogWarning("Cannot start a game without a goal.");
-
-                return;
-            }
-
-            if (Players.Count < 2)
-            {
-                _logger.LogWarning($"Cannot start a game with less than 2 players (currently {Players.Count}).");
+                _logger.LogWarning("Cannot start a game without any players.");
 
                 return;
             }
@@ -201,11 +196,15 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            players.ForEach(p => p.State = PlayerState.Playing);
+            foreach (var p in Players)
+            {
+                p.State = PlayerState.Playing;
+                p.Rssi = Player.FarRssi;
+            }
 
             State = GameState.GreenLight;
 
-            _logger.LogInformation($"Game started with {Players.Count} players and goal {Goal.Id}.");
+            _logger.LogInformation($"Game started with {Players.Count} players.");
 
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.GameStarted));
         }
@@ -261,11 +260,37 @@ namespace RedLightGreenLight.Services
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.PlayerWon, winner));
         }
 
-        public async Task PlayerMovedAsync(string playerId)
+        public async Task PlayerMovedAsync(string playerId, int? rssi = null)
         {
             var player = Players.FirstOrDefault(p => p.Id == playerId);
 
-            if (player?.State != PlayerState.Playing)
+            if (player is null)
+            {
+                _logger.LogWarning($"Movement from player {playerId} ignored because they were not found.");
+
+                return;
+            }
+
+            if (rssi is int value)
+            {
+                if (player.State != PlayerState.Playing)
+                {
+                    return;
+                }
+
+                player.Rssi = value;
+
+                await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerMoved, playerId));
+
+                if (value <= Player.GoalRssi)
+                {
+                    await PlayerWon(player);
+                }
+
+                return;
+            }
+
+            if (player.State != PlayerState.Playing)
             {
                 _logger.LogWarning($"Movement from player {playerId} ignored because they are not playing.");
 
@@ -315,7 +340,7 @@ namespace RedLightGreenLight.Services
 
         private async Task EndGameIfNoPlayersLeftAsync()
         {
-            if (!IsGameStarted() || players.Exists(p => p.State == PlayerState.Playing))
+            if (!IsGameStarted() || Players.Any(p => p.State == PlayerState.Playing))
             {
                 return;
             }
@@ -325,17 +350,30 @@ namespace RedLightGreenLight.Services
             await EndGameAsync();
         }
 
+        private async Task StartGameIfAllReadyAsync()
+        {
+            if (IsGameStarted() || Players.Count == 0 || Players.Any(p => p.State != PlayerState.Ready))
+            {
+                return;
+            }
+            
+            _logger.LogInformation("All players are ready. Starting the game...");
+         
+            await StartGameAsync();
+        }
+
         #endregion
 
         public void Reset()
         {
-            _logger.LogInformation($"Resetting the game. Removing {Players.Count} players and the goal.");
+            _logger.LogInformation($"Resetting the game. Removing {Players.Count} players.");
 
-            players.Clear();
-            Goal = null;
+            lock (players)
+            {
+                players.Clear();
+            }
 
-            MaxPlayers = 5;
-            Difficulty = GameDifficulty.Easy;
+            Settings = new GameSettings();
 
             State = GameState.Waiting;
 

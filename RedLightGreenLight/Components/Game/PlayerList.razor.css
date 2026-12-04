@@ -1,0 +1,50 @@
+.players-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.count {
+    font-weight: 700;
+    color: var(--rl-muted);
+}
+
+.player-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    overflow-y: auto;
+}
+
+.player {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.55rem 0.9rem;
+    border-radius: 4px;
+    background: var(--rl-panel-raised);
+    cursor: default;
+}
+
+    .player:hover {
+        background: var(--rl-border);
+    }
+
+.state {
+    padding: 0.2rem 0.65rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--rl-deep);
+}
+
+    /* Spectators aren't in the game, so an outlined badge instead of a filled one */
+    .state.state-spectating {
+        padding: calc(0.2rem - 1px) calc(0.65rem - 1px);
+        border: 1px dashed var(--rl-muted);
+        color: var(--rl-muted);
+    }

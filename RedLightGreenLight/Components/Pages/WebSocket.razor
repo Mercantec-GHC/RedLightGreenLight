@@ -1,11 +1,13 @@
-@inherits BasePage
+﻿@inherits BasePage
 
-@page "/test/websocket"
+@page "/websocket"
 
-<PageTitle>WebSocket Test</PageTitle>
+<PageTitle>WebSocket</PageTitle>
 
 <div class="container py-4" style="max-width: 900px;">
-    <h1 class="mb-4">📡 WebSocket test</h1>
+    <a href="/" class="d-inline-block mb-3"><Icon Name="arrow-left" /> Back to game</a>
+
+    <h1 class="mb-4"><Icon Name="antenna" /> WebSocket test</h1>
 
     <div class="card shadow-sm mb-4">
         <div class="card-header fw-semibold">Send event</div>
@@ -79,7 +81,7 @@
 
                         @if (webSocketEvent.Data is not null)
                         {
-                            <pre class="bg-light border rounded p-2 mt-2 mb-0 small">@FormatData(webSocketEvent.Data)</pre>
+                            <pre class="bg-body-tertiary border rounded p-2 mt-2 mb-0 small">@FormatData(webSocketEvent.Data)</pre>
                         }
                     </li>
                 }
@@ -168,7 +170,7 @@
         }
         catch (Exception ex)
         {
-            SetStatus($"Failed to send to Mosquitto: {ex.Message}", true);
+            SetStatus($"Failed to send to the MQTT broker: {ex.Message}", true);
         }
     }
 
@@ -182,7 +184,7 @@
         }
         catch (Exception ex)
         {
-            SetStatus($"Failed to send to Mosquitto: {ex.Message}", true);
+            SetStatus($"Failed to send to the MQTT broker: {ex.Message}", true);
         }
     }
 }

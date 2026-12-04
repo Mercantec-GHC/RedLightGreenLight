@@ -1,0 +1,164 @@
+﻿@inject GameManager gameManager
+
+<section class="panel">
+    <h2 class="panel-title">Settings</h2>
+
+    <label class="field">
+        <span>Max players</span>
+        <input type="number" min="@MinPlayers" max="@MaxAllowedPlayers" disabled="@Locked" @bind="gameManager.Settings.MaxPlayers" @bind:after="ClampMaxPlayersAsync" />
+    </label>
+
+    <div class="field">
+        <label for="difficulty-select">Difficulty</label>
+        <div class="field-row">
+            <select id="difficulty-select" disabled="@Locked" value="@SelectedDifficulty" @onchange="OnDifficultyChangedAsync">
+                @foreach (var difficulty in Enum.GetValues<GameDifficulty>())
+                {
+                    <option value="@difficulty">@difficulty</option>
+                }
+            </select>
+
+            @if (gameManager.Settings.Difficulty == GameDifficulty.Custom)
+            {
+                <button class="icon-button" title="Edit custom difficulty" aria-label="Edit custom difficulty" disabled="@Locked" @onclick="OpenCustomDifficulty"><Icon Name="settings" /></button>
+            }
+        </div>
+    </div>
+
+    @if (Locked)
+    {
+        <p class="hint"><Icon Name="lock" /> Settings are locked while the game is running.</p>
+    }
+</section>
+
+@if (customDuration is not null)
+{
+    <div class="popup-backdrop" @onclick="CloseCustomDifficulty">
+        <div class="popup panel" role="dialog" aria-modal="true" aria-labelledby="custom-difficulty-title" @onclick:stopPropagation>
+            <div class="popup-heading">
+                <h2 class="panel-title" id="custom-difficulty-title">Custom difficulty</h2>
+                <button class="btn-close btn-close-white" title="Close" @onclick="CloseCustomDifficulty"></button>
+            </div>
+
+            <p class="popup-text">Each light lasts a random number of seconds between min and max.</p>
+
+            <div class="popup-grid">
+                <label class="field">
+                    <span>Green light min (s)</span>
+                    <input type="number" min="@MinSeconds" max="@MaxSeconds" @bind="customDuration.MinGreenLight" />
+                </label>
+                <label class="field">
+                    <span>Green light max (s)</span>
+                    <input type="number" min="@MinSeconds" max="@MaxSeconds" @bind="customDuration.MaxGreenLight" />
+                </label>
+                <label class="field">
+                    <span>Red light min (s)</span>
+                    <input type="number" min="@MinSeconds" max="@MaxSeconds" @bind="customDuration.MinRedLight" />
+                </label>
+                <label class="field">
+                    <span>Red light max (s)</span>
+                    <input type="number" min="@MinSeconds" max="@MaxSeconds" @bind="customDuration.MaxRedLight" />
+                </label>
+            </div>
+
+            @if (ValidationError is string error)
+            {
+                <p class="hint">@error</p>
+            }
+
+            <div class="popup-actions">
+                <button class="btn btn-sm btn-outline-secondary" @onclick="CloseCustomDifficulty">Cancel</button>
+                <button class="btn btn-sm btn-success" disabled="@(ValidationError is not null)" @onclick="SaveCustomDifficultyAsync">Save</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private const int MinPlayers = 1;
+    private const int MaxAllowedPlayers = 10;
+    private const int MinSeconds = 1;
+    private const int MaxSeconds = 60;
+
+    // Settings can't be changed while the game is running
+    [Parameter]
+    public bool Locked { get; set; }
+
+    // Lets the page update the rest of the game after a setting changed
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    // Working copy edited in the popup, only applied when saved
+    private GameDuration? customDuration;
+
+    // Shows Custom in the dropdown while the popup is open, before it is saved
+    private GameDifficulty SelectedDifficulty => customDuration is not null ? GameDifficulty.Custom : gameManager.Settings.Difficulty;
+
+    private string? ValidationError
+    {
+        get
+        {
+            if (customDuration is null) return null;
+
+            int[] values = [customDuration.MinGreenLight, customDuration.MaxGreenLight, customDuration.MinRedLight, customDuration.MaxRedLight];
+
+            if (values.Any(v => v < MinSeconds || v > MaxSeconds))
+                return $"All durations must be between {MinSeconds} and {MaxSeconds} seconds.";
+
+            if (customDuration.MinGreenLight > customDuration.MaxGreenLight)
+                return "Green light min can't be greater than max.";
+
+            if (customDuration.MinRedLight > customDuration.MaxRedLight)
+                return "Red light min can't be greater than max.";
+
+            return null;
+        }
+    }
+
+    private async Task ClampMaxPlayersAsync()
+    {
+        gameManager.Settings.MaxPlayers = Math.Clamp(gameManager.Settings.MaxPlayers, Math.Max(MinPlayers, gameManager.Players.Count), MaxAllowedPlayers);
+
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task OnDifficultyChangedAsync(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<GameDifficulty>(e.Value?.ToString(), out var difficulty)) return;
+
+        if (difficulty == GameDifficulty.Custom)
+        {
+            OpenCustomDifficulty();
+
+            return;
+        }
+
+        gameManager.Settings.Difficulty = difficulty;
+        gameManager.Settings.Durations.Custom = null;
+
+        await OnChanged.InvokeAsync();
+    }
+
+    // Prefills with the saved custom values, or the current difficulty's values
+    private void OpenCustomDifficulty()
+    {
+        customDuration = gameManager.Settings.CurrentDuration.Copy();
+    }
+
+    // The dropdown falls back to the previous difficulty because it was never changed
+    private void CloseCustomDifficulty()
+    {
+        customDuration = null;
+    }
+
+    private async Task SaveCustomDifficultyAsync()
+    {
+        if (customDuration is null || ValidationError is not null || Locked) return;
+
+        gameManager.Settings.Durations.Custom = customDuration;
+        gameManager.Settings.Difficulty = GameDifficulty.Custom;
+        customDuration = null;
+
+        await OnChanged.InvokeAsync();
+    }
+}

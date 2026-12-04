@@ -1,0 +1,51 @@
+@inherits BasePage
+
+@inject GameManager gameManager
+
+@page "/"
+
+<PageTitle>Red Light, Green Light</PageTitle>
+
+<div class="arena">
+    <header class="arena-header">
+        <div>
+            <h1 class="title">Red Light, Green Light</h1>
+            <p class="subtitle">@GetStateText()</p>
+        </div>
+
+        <div class="header-right">
+            <DevTools Players="gameManager.Players" OnChanged="StateHasChanged" />
+
+            <TrafficLight State="gameManager.State" />
+        </div>
+    </header>
+
+    <div class="grid">
+        <div class="side">
+            <GameSettings Locked="gameManager.IsGameStarted()" OnChanged="StateHasChanged" />
+
+            <PlayerList Players="gameManager.Players" MaxPlayers="gameManager.Settings.MaxPlayers" @bind-HoveredPlayerId="hoveredPlayerId" />
+        </div>
+
+        <Overview Players="gameManager.Players" HighlightedPlayerId="@hoveredPlayerId" />
+    </div>
+</div>
+
+@code {
+    private string? hoveredPlayerId;
+
+    private string GetStateText()
+    {
+        var winner = gameManager.Players.FirstOrDefault(p => p.State == PlayerState.Won);
+
+        return gameManager.State switch
+        {
+            GameState.GreenLight => "Green light - move!",
+            GameState.YellowLight => "Yellow light - get ready to stop...",
+            GameState.RedLight => "Red light - freeze!",
+            GameState.Finished when winner is not null => $"Game over - {winner.Name} reached the goal!",
+            GameState.Finished => "Game over",
+            _ => "Waiting for all players to be ready"
+        };
+    }
+}

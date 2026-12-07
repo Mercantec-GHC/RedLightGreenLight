@@ -1,0 +1,36 @@
+﻿@using RedLightGreenLight.Data
+@inject RoundStatData roundStatData
+
+@page "/statistics"
+
+<PageTitle>Statistics</PageTitle>
+
+<h3>Statistics</h3>
+
+<button class="btn btn-primary" @onclick="AddTemplate">Add Template Round Stat</button>
+
+@foreach (var roundStat in roundStats)
+{
+    <div class="round-stat">
+        <h4>Round @roundStat.Id</h4>
+        <p>Length: @roundStat.Length seconds</p>
+        <p>Players: @string.Join(", ", roundStat.Players)</p>
+        <p>Winner: @(roundStat.Winner ?? "No winner")</p>
+    </div>
+}
+
+@code {
+    List<RoundStat> roundStats = new List<RoundStat>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        roundStats = await roundStatData.GetAllRoundStatsAsync();
+    }
+
+    private async Task AddTemplate()
+    {
+        var newRoundStat = new RoundStat(60, new List<string> { "Player1", "Player2" }, "Player1");
+        await roundStatData.AddRoundStatAsync(newRoundStat);
+        roundStats = await roundStatData.GetAllRoundStatsAsync();
+    }
+}

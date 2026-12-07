@@ -6,9 +6,9 @@
         public const int GoalRssi = 25;
         public int Rssi { get; set; } = FarRssi;
 
-        public PlayerDto(string id, string name, string deviceId, PlayerState state)
+        public PlayerDto(int id, string name, string deviceId, PlayerState state)
         {
-            DeviceId = id;
+            DeviceId = deviceId;
             Name = name;
             State = state;
         }

@@ -4,8 +4,8 @@ namespace RedLightGreenLight.Services
 {
     public class GameManager
     {
-        private readonly List<Player> players = new();
-        public IReadOnlyList<Player> Players
+        private readonly List<PlayerDto> players = new();
+        public IReadOnlyList<PlayerDto> Players
         {
             get
             {
@@ -56,7 +56,7 @@ namespace RedLightGreenLight.Services
                 var name = NameGenerator.Generate(players.Select(p => p.Name));
                 var state = IsGameStarted() ? PlayerState.Spectating : PlayerState.Waiting;
 
-                players.Add(new Player(id, name, state));
+                players.Add(new PlayerDto(id, name, state));
 
                 _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { name, state }));
 
@@ -91,7 +91,7 @@ namespace RedLightGreenLight.Services
                     foreach (var participant in players)
                     {
                         participant.State = PlayerState.Waiting;
-                        participant.Rssi = Player.FarRssi;
+                        participant.Rssi = PlayerDto.FarRssi;
                     }
 
                     State = GameState.Waiting;
@@ -199,7 +199,7 @@ namespace RedLightGreenLight.Services
             foreach (var p in Players)
             {
                 p.State = PlayerState.Playing;
-                p.Rssi = Player.FarRssi;
+                p.Rssi = PlayerDto.FarRssi;
             }
 
             State = GameState.GreenLight;
@@ -282,7 +282,7 @@ namespace RedLightGreenLight.Services
 
                 await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerMoved, playerId));
 
-                if (value <= Player.GoalRssi)
+                if (value <= PlayerDto.GoalRssi)
                 {
                     await PlayerWon(player);
                 }
@@ -322,7 +322,7 @@ namespace RedLightGreenLight.Services
             await EndGameIfNoPlayersLeftAsync();
         }
 
-        public async Task PlayerWon(Player player)
+        public async Task PlayerWon(PlayerDto player)
         {
             if (!player.State.Equals(PlayerState.Playing))
             {

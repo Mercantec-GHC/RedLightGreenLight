@@ -14,7 +14,7 @@ namespace Tests
             string name = NameGenerator.Generate(namesInUse);
 
             // Assert
-            Assert.That(namesInUse, Does.Contain(name));
+            Assert.That(namesInUse, Does.Not.Contain(name));
         }
 
         [Test]

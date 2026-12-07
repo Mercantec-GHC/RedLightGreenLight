@@ -1,13 +1,13 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Domain;
 
-namespace RedLightGreenLight.Data
+namespace RedLightGreenLight.Services.Repositories
 {
-    public class RoundStatData
+    public class StatsRepository
     {
         private readonly AppDbContext _context;
 
-        public RoundStatData(AppDbContext context)
+        public StatsRepository(AppDbContext context)
         {
             _context = context;
         }

@@ -1,5 +1,4 @@
-﻿@using RedLightGreenLight.Data
-@inject RoundStatData roundStatData
+﻿@inject StatsRepository statsRepository
 
 @page "/statistics"
 
@@ -24,13 +23,13 @@
 
     protected override async Task OnInitializedAsync()
     {
-        roundStats = await roundStatData.GetAllRoundStatsAsync();
+        roundStats = await statsRepository.GetAllRoundStatsAsync();
     }
 
     private async Task AddTemplate()
     {
         var newRoundStat = new RoundStat(60, new List<string> { "Player1", "Player2" }, "Player1");
-        await roundStatData.AddRoundStatAsync(newRoundStat);
-        roundStats = await roundStatData.GetAllRoundStatsAsync();
+        await statsRepository.AddRoundStatAsync(newRoundStat);
+        roundStats = await statsRepository.GetAllRoundStatsAsync();
     }
 }

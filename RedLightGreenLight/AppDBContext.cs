@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Domain;
 
-namespace RedLightGreenLight.Data
+namespace RedLightGreenLight
 {
     public class AppDbContext : DbContext
     {

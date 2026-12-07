@@ -2,7 +2,8 @@ using RedLightGreenLight.Components;
 using RedLightGreenLight.Services;
 using RedLightGreenLight.Services.Logging;
 using Microsoft.EntityFrameworkCore;
-using RedLightGreenLight.Data;
+using RedLightGreenLight;
+using RedLightGreenLight.Services.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,7 +18,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents(o => o.DetailedErrors = true);
 
-builder.Services.AddScoped<RoundStatData>();
+builder.Services.AddScoped<StatsRepository>();
 builder.Services.AddSingleton<LogService>();
 builder.Services.AddSingleton<ILoggerProvider>(sp => sp.GetRequiredService<LogService>());
 builder.Services.AddSingleton<WebSocketService>();

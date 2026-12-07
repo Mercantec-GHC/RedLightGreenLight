@@ -115,7 +115,8 @@ namespace RedLightGreenLight.Services
             }
         }
 
-        private async Task HandleMessage(string topic, string payload)
+        // Internal so the tests can send fake MQTT messages straight to it
+        internal async Task HandleMessage(string topic, string payload)
         {
             string[] parts = topic.Split('/');
 

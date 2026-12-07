@@ -99,7 +99,8 @@ namespace RedLightGreenLight.Services
             }
         }
 
-        private async Task PublishAsync(string topic, WebSocketEvent webSocketEvent)
+        // Virtual so the tests can replace it and run without an MQTT broker
+        protected virtual async Task PublishAsync(string topic, WebSocketEvent webSocketEvent)
         {
             try
             {

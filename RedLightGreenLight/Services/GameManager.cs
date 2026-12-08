@@ -29,12 +29,18 @@ namespace RedLightGreenLight.Services
 
         private readonly WebSocketService _webSocketService;
         private readonly ILogger<GameManager> _logger;
+        private readonly PlayerService _playerService;
         private readonly RoundResultService _roundResultService;
 
-        public GameManager(WebSocketService webSocketService, ILogger<GameManager> logger, RoundResultService roundResultService)
+        public GameManager(
+            WebSocketService webSocketService,
+            ILogger<GameManager> logger,
+            PlayerService playerService,
+            RoundResultService roundResultService)
         {
             _webSocketService = webSocketService;
             _logger = logger;
+            _playerService = playerService;
             _roundResultService = roundResultService;
 
             _logger.LogInformation($"Game manager created. Max players: {Settings.MaxPlayers}, difficulty: {Settings.Difficulty}.");
@@ -42,35 +48,31 @@ namespace RedLightGreenLight.Services
 
         #region Player Management
 
-        public void AddPlayer(string id)
+        public async Task AddPlayer(string id)
         {
             _logger.LogInformation($"Player {id} is trying to join the game.");
 
-            lock (players)
+            if (players.Any(p => p.Id == id))
             {
-                if (players.Any(p => p.Id == id))
-                {
-                    _logger.LogInformation($"Device {id} is already in the game.");
+                _logger.LogInformation($"Device {id} is already in the game.");
 
-                    return;
-                }
-
-                if (players.Count >= Settings.MaxPlayers)
-                {
-                    _logger.LogWarning($"Player {id} cannot join because the maximum of {Settings.MaxPlayers} players is reached.");
-
-                    return;
-                }
-
-                var name = NameGenerator.Generate(players.Select(p => p.Name));
-                var state = IsGameStarted() ? PlayerState.Spectating : PlayerState.Waiting;
-
-                players.Add(new PlayerDto(id, name, state) { Rssi = FarRssi });
-
-                _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { name, state }));
-
-                _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{Settings.MaxPlayers}.");
+                return;
             }
+
+            if (players.Count >= Settings.MaxPlayers)
+            {
+                _logger.LogWarning($"Player {id} cannot join because the maximum of {Settings.MaxPlayers} players is reached.");
+
+                return;
+            }
+
+            var player = await _playerService.PreparePlayerAsync(id, Players.Select(p => p.Name), IsGameStarted());
+
+            players.Add(player);
+
+            await _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { player.Name, player.State }));
+
+            _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{Settings.MaxPlayers}.");
         }
 
         public async Task MarkPlayerAsReadyAsync(string playerId)
@@ -374,9 +376,9 @@ namespace RedLightGreenLight.Services
             {
                 return;
             }
-            
+
             _logger.LogInformation("All players are ready. Starting the game...");
-         
+
             await StartGameAsync();
         }
 

@@ -19,6 +19,9 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents(o => o.DetailedErrors = true);
 
+builder.Services.AddSingleton<PlayerService>();
+builder.Services.AddSingleton<PlayerRepository>();
+
 builder.Services.AddSingleton<RoundResultService>();
 builder.Services.AddSingleton<RoundResultRepository>();
 

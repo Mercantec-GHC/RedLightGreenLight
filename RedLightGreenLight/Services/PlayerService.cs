@@ -1,50 +1,36 @@
 ﻿
 using Domain;
 using Microsoft.EntityFrameworkCore;
+using RedLightGreenLight.Services.Repositories;
+using System.Xml.Linq;
 
 namespace RedLightGreenLight.Services
 {
     public class PlayerService
     {
-        private readonly AppDbContext _db;
+        private readonly PlayerRepository _playerRepository;
 
-        public PlayerService(AppDbContext db)
+        public PlayerService(PlayerRepository playerRepository)
         {
-            _db = db;
+            _playerRepository = playerRepository;
         }
 
-        public async Task<PlayerDto> ConnectPlayerAsync(
-            int playerId,
-            string ID)
+        public async Task<PlayerDto> PreparePlayerAsync(string id, IEnumerable<string> namesInUse, bool isGameStarted)
         {
-            // Check whether this Arduino has connected before
-            var player = await _db.Players
-                .FirstOrDefaultAsync(p => p.Id == ID);
+            var player = await _playerRepository.GetPlayerByIdAsync(id);
 
-            if (player == null)
+            if (player is null)
             {
-                // Generate a name for a new Arduino
-                var namesInUse = await _db.Players
-                    .Where(p => p.Name != null)
-                    .Select(p => p.Name!)
-                    .ToListAsync();
+                var name = NameGenerator.Generate(namesInUse);
 
-                player = new Player
-                {
-                    Id = ID,
-                    Name = NameGenerator.Generate(namesInUse)
-                };
+                player = new Player(id, name);
 
-                _db.Players.Add(player);
-                await _db.SaveChangesAsync();
+                await _playerRepository.InsertPlayerAsync(player);
             }
 
-            return new PlayerDto(
-                playerId,
-                player.Name!,
-                ID,
-                PlayerState.Waiting
-            );
+            var state = isGameStarted ? PlayerState.Spectating : PlayerState.Waiting;
+
+            return new PlayerDto(player.Id, player.Name, state) { Rssi = GameManager.FarRssi };
         }
     }
 }

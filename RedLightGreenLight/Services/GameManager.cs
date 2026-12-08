@@ -8,13 +8,23 @@ namespace RedLightGreenLight.Services
         public const int GoalRssi = 25;
 
         private readonly List<PlayerDto> players = new();
+
+        // Works like lock(players), but allows await inside it
+        private readonly SemaphoreSlim _playersLock = new(1, 1);
+
         public IReadOnlyList<PlayerDto> Players
         {
             get
             {
-                lock (players)
+                _playersLock.Wait();
+
+                try
                 {
                     return players.ToArray();
+                }
+                finally
+                {
+                    _playersLock.Release();
                 }
             }
         }
@@ -52,34 +62,45 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Player {id} is trying to join the game.");
 
-            if (players.Any(p => p.Id == id))
+            await _playersLock.WaitAsync();
+
+            try
             {
-                _logger.LogInformation($"Device {id} is already in the game.");
+                if (players.Any(p => p.Id == id))
+                {
+                    _logger.LogInformation($"Device {id} is already in the game.");
 
-                return;
+                    return;
+                }
+
+                if (players.Count >= Settings.MaxPlayers)
+                {
+                    _logger.LogWarning($"Player {id} cannot join because the maximum of {Settings.MaxPlayers} players is reached.");
+
+                    return;
+                }
+
+                var player = await _playerService.PreparePlayerAsync(id, players.Select(p => p.Name), IsGameStarted());
+
+                players.Add(player);
+
+                await _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { player.Name, player.State }));
+
+                _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{Settings.MaxPlayers}.");
             }
-
-            if (players.Count >= Settings.MaxPlayers)
+            finally
             {
-                _logger.LogWarning($"Player {id} cannot join because the maximum of {Settings.MaxPlayers} players is reached.");
-
-                return;
+                _playersLock.Release();
             }
-
-            var player = await _playerService.PreparePlayerAsync(id, Players.Select(p => p.Name), IsGameStarted());
-
-            players.Add(player);
-
-            await _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { player.Name, player.State }));
-
-            _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{Settings.MaxPlayers}.");
         }
 
         public async Task MarkPlayerAsReadyAsync(string playerId)
         {
             bool allReady;
 
-            lock (players)
+            await _playersLock.WaitAsync();
+
+            try
             {
                 if (IsGameStarted())
                 {
@@ -118,7 +139,10 @@ namespace RedLightGreenLight.Services
 
                 _logger.LogInformation($"Player {playerId} is ready. Ready players: {readyCount}/{players.Count}.");
             }
-
+            finally
+            {
+                _playersLock.Release();
+            }
 
             await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerReady, playerId));
 
@@ -159,7 +183,9 @@ namespace RedLightGreenLight.Services
 
         public async Task RemovePlayerAsync(string playerId)
         {
-            lock (players)
+            await _playersLock.WaitAsync();
+
+            try
             {
                 if (players.RemoveAll(p => p.Id == playerId) == 0)
                 {
@@ -167,6 +193,10 @@ namespace RedLightGreenLight.Services
 
                     return;
                 }
+            }
+            finally
+            {
+                _playersLock.Release();
             }
 
             _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{Settings.MaxPlayers}.");
@@ -388,9 +418,15 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Resetting the game. Removing {Players.Count} players.");
 
-            lock (players)
+            _playersLock.Wait();
+
+            try
             {
                 players.Clear();
+            }
+            finally
+            {
+                _playersLock.Release();
             }
 
             Settings = new GameSettings();

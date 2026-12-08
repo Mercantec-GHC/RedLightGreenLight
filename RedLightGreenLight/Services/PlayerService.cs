@@ -15,7 +15,7 @@ namespace RedLightGreenLight.Services
             _playerRepository = playerRepository;
         }
 
-        public async Task<PlayerDto> PreparePlayerAsync(string id, IEnumerable<string> namesInUse, bool isGameStarted)
+        public virtual async Task<PlayerDto> PreparePlayerAsync(string id, IEnumerable<string> namesInUse, bool isGameStarted)
         {
             var player = await _playerRepository.GetPlayerByIdAsync(id);
 

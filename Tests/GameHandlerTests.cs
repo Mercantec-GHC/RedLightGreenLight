@@ -15,7 +15,7 @@ namespace Tests
         {
             _webSocketService = new FakeWebSocketService();
 
-            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, new FakeRoundResultService());
+            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, Mocks.CreatePlayerService().Object, Mocks.CreateRoundResultService().Object);
 
             _gameHandler = new GameHandler(_gameManager, NullLogger<GameHandler>.Instance);
         }
@@ -34,7 +34,7 @@ namespace Tests
         public async Task GameStarts_LightTurnsGreen()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act

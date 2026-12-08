@@ -152,7 +152,7 @@ namespace RedLightGreenLight.Services
             switch (status)
             {
                 case "online":
-                    _gameManager.AddPlayer(deviceId);
+                    await _gameManager.AddPlayer(deviceId);
 
                     _logger.LogInformation($"Device {deviceId} connected.");
 

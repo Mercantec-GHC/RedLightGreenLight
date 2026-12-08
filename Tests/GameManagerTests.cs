@@ -1,5 +1,6 @@
 using Domain;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using RedLightGreenLight.Services;
 
 namespace Tests
@@ -7,7 +8,8 @@ namespace Tests
     public class GameManagerTests
     {
         private FakeWebSocketService _webSocketService = null!;
-        private FakeRoundResultService _roundResultService = null!;
+        private Mock<PlayerService> _playerService = null!;
+        private Mock<RoundResultService> _roundResultService = null!;
         private GameManager _gameManager = null!;
 
         // Runs before every test, so every test gets a new game
@@ -16,9 +18,11 @@ namespace Tests
         {
             _webSocketService = new FakeWebSocketService();
 
-            _roundResultService = new FakeRoundResultService();
+            _playerService = Mocks.CreatePlayerService();
 
-            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, _roundResultService);
+            _roundResultService = Mocks.CreateRoundResultService();
+
+            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, _playerService.Object, _roundResultService.Object);
         }
 
         [TearDown]
@@ -28,10 +32,10 @@ namespace Tests
         }
 
         [Test]
-        public void AddPlayer_PlayerJoinsAndIsWaiting()
+        public async Task AddPlayer_PlayerJoinsAndIsWaiting()
         {
             // Act
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Assert
             Assert.That(_gameManager.Players.Count, Is.EqualTo(1));
@@ -40,25 +44,25 @@ namespace Tests
         }
 
         [Test]
-        public void AddPlayer_SameDeviceTwice_OnlyJoinsOnce()
+        public async Task AddPlayer_SameDeviceTwice_OnlyJoinsOnce()
         {
             // Act
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Assert
             Assert.That(_gameManager.Players.Count, Is.EqualTo(1));
         }
 
         [Test]
-        public void AddPlayer_GameIsFull_PlayerCantJoin()
+        public async Task AddPlayer_GameIsFull_PlayerCantJoin()
         {
             // Arrange
             _gameManager.Settings.MaxPlayers = 1;
 
             // Act
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
 
             // Assert
             Assert.That(_gameManager.Players.Count, Is.EqualTo(1));
@@ -68,11 +72,11 @@ namespace Tests
         public async Task AddPlayer_GameIsRunning_PlayerIsSpectating()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-2");
 
             // Assert
             var newPlayer = _gameManager.Players.First(p => p.Id == "device-2");
@@ -80,11 +84,139 @@ namespace Tests
         }
 
         [Test]
+        public async Task AddPlayer_UsesTheNameFromThePlayerService()
+        {
+            // Arrange
+            _playerService
+                .Setup(s => s.PreparePlayerAsync("device-1", It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()))
+                .ReturnsAsync(new PlayerDto("device-1", "Saved Name", PlayerState.Waiting));
+
+            // Act
+            await _gameManager.AddPlayer("device-1");
+
+            // Assert
+            Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Saved Name"));
+        }
+
+        [Test]
+        public async Task AddPlayer_SendsTheNamesAlreadyInUseToThePlayerService()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            string firstName = _gameManager.Players[0].Name;
+
+            // Act
+            await _gameManager.AddPlayer("device-2");
+
+            // Assert
+            _playerService.Verify(s => s.PreparePlayerAsync(
+                "device-2",
+                It.Is<IEnumerable<string>>(names => names.Contains(firstName)),
+                false), Times.Once);
+        }
+
+        [Test]
+        public async Task AddPlayer_GameIsRunning_TellsThePlayerServiceTheGameStarted()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+
+            // Act
+            await _gameManager.AddPlayer("device-2");
+
+            // Assert
+            _playerService.Verify(s => s.PreparePlayerAsync("device-2", It.IsAny<IEnumerable<string>>(), true), Times.Once);
+        }
+
+        [Test]
+        public async Task AddPlayer_SameDeviceTwice_OnlyAsksThePlayerServiceOnce()
+        {
+            // Act
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
+
+            // Assert
+            _playerService.Verify(s => s.PreparePlayerAsync("device-1", It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()), Times.Once);
+        }
+
+        [Test]
+        public async Task AddPlayer_GameIsFull_DoesNotAskThePlayerService()
+        {
+            // Arrange
+            _gameManager.Settings.MaxPlayers = 1;
+            await _gameManager.AddPlayer("device-1");
+
+            // Act
+            await _gameManager.AddPlayer("device-2");
+
+            // Assert
+            _playerService.Verify(s => s.PreparePlayerAsync("device-2", It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()), Times.Never);
+        }
+
+        [Test]
+        public async Task AddPlayer_ManyPlayersJoinAtTheSameTime_GameDoesNotGetTooFull()
+        {
+            // Arrange
+            _gameManager.Settings.MaxPlayers = 3;
+
+            // The player service takes a little time, so all the joins happen at the same time
+            _playerService
+                .Setup(s => s.PreparePlayerAsync(It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()))
+                .Returns(async (string id, IEnumerable<string> namesInUse, bool isGameStarted) =>
+                {
+                    await Task.Delay(10);
+
+                    return new PlayerDto(id, id, PlayerState.Waiting);
+                });
+
+            // Act
+            var joins = new List<Task>();
+
+            for (int i = 1; i <= 10; i++)
+            {
+                joins.Add(_gameManager.AddPlayer($"device-{i}"));
+            }
+
+            await Task.WhenAll(joins);
+
+            // Assert
+            Assert.That(_gameManager.Players.Count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public async Task AddPlayer_SameDeviceJoinsManyTimesAtTheSameTime_OnlyJoinsOnce()
+        {
+            // Arrange
+            // The player service takes a little time, so all the joins happen at the same time
+            _playerService
+                .Setup(s => s.PreparePlayerAsync(It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()))
+                .Returns(async (string id, IEnumerable<string> namesInUse, bool isGameStarted) =>
+                {
+                    await Task.Delay(10);
+
+                    return new PlayerDto(id, id, PlayerState.Waiting);
+                });
+            // Act
+            var joins = new List<Task>();
+
+            for (int i = 0; i < 10; i++)
+            {
+                joins.Add(_gameManager.AddPlayer("device-1"));
+            }
+
+            await Task.WhenAll(joins);
+
+            // Assert
+            Assert.That(_gameManager.Players.Count, Is.EqualTo(1));
+        }
+
+        [Test]
         public async Task MarkPlayerAsReady_NotEveryoneIsReady_GameDoesNotStart()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
 
             // Act
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
@@ -97,8 +229,8 @@ namespace Tests
         public async Task MarkPlayerAsReady_EveryoneIsReady_GameStarts()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
 
             // Act
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
@@ -114,8 +246,8 @@ namespace Tests
         public async Task EliminatePlayer_PlayerLoses()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-2");
 
@@ -132,7 +264,7 @@ namespace Tests
         public async Task EliminatePlayer_LastPlayerLoses_GameIsOver()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -147,8 +279,8 @@ namespace Tests
         public async Task PlayerMoved_PlayerReachesTheGoal_PlayerWins()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-2");
 
@@ -167,8 +299,8 @@ namespace Tests
         public async Task PlayerMoved_PlayerReachesTheGoal_SavesRoundResults()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-2");
 
@@ -176,15 +308,19 @@ namespace Tests
             await _gameManager.PlayerMovedAsync("device-1", GameManager.GoalRssi);
 
             // Assert
-            Assert.That(_roundResultService.SavedPlayers.Count, Is.EqualTo(2));
+            _roundResultService.Verify(s => s.BulkInsertRoundResultAsync(
+                It.Is<List<PlayerDto>>(players => players.Count == 2),
+                It.IsAny<int>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<DateTimeOffset>()), Times.Once);
         }
 
         [Test]
         public async Task StartGame_RoundNumberIsOneAfterTheLatestSavedRound()
         {
             // Arrange
-            _roundResultService.LatestRoundNumber = 4;
-            _gameManager.AddPlayer("device-1");
+            _roundResultService.Setup(s => s.GetLatestRoundNumberAsync()).ReturnsAsync(4);
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
@@ -198,7 +334,7 @@ namespace Tests
         {
             // Arrange
             var before = DateTimeOffset.UtcNow;
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
@@ -211,8 +347,8 @@ namespace Tests
         public async Task EliminatePlayer_RemembersWhenThePlayerWasEliminated()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-2");
 
@@ -228,21 +364,25 @@ namespace Tests
         public async Task PlayerMoved_PlayerReachesTheGoal_SavesTheCurrentRoundNumber()
         {
             // Arrange
-            _roundResultService.LatestRoundNumber = 2;
-            _gameManager.AddPlayer("device-1");
+            _roundResultService.Setup(s => s.GetLatestRoundNumberAsync()).ReturnsAsync(2);
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
             await _gameManager.PlayerMovedAsync("device-1", GameManager.GoalRssi);
 
             // Assert
-            Assert.That(_roundResultService.SavedRoundNumber, Is.EqualTo(3));
+            _roundResultService.Verify(s => s.BulkInsertRoundResultAsync(
+                It.IsAny<List<PlayerDto>>(),
+                3,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<DateTimeOffset>()), Times.Once);
         }
 
         [Test]
         public async Task PlayerMoved_PlayerIsNotAtTheGoal_GameContinues()        {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -257,7 +397,7 @@ namespace Tests
         public async Task RemovePlayer_PlayerIsGone()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _gameManager.RemovePlayerAsync("device-1");
@@ -267,11 +407,11 @@ namespace Tests
         }
 
         [Test]
-        public void Reset_RemovesAllPlayers()
+        public async Task Reset_RemovesAllPlayers()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
 
             // Act
             _gameManager.Reset();
@@ -285,8 +425,8 @@ namespace Tests
         public async Task MarkPlayerAsWaiting_ReadyPlayerIsWaitingAgain()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -301,7 +441,7 @@ namespace Tests
         public async Task MarkPlayerAsWaiting_GameIsRunning_PlayerKeepsPlaying()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -315,7 +455,7 @@ namespace Tests
         public async Task MarkPlayerAsReady_UnknownPlayer_NothingHappens()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _gameManager.MarkPlayerAsReadyAsync("unknown-device");
@@ -329,7 +469,7 @@ namespace Tests
         public async Task MarkPlayerAsReady_GameIsOver_NewGameStarts()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
             await _gameManager.EliminatePlayerAsync("device-1");
 
@@ -355,7 +495,7 @@ namespace Tests
         public async Task StartGame_PlayersAreNotReady_GameDoesNotStart()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _gameManager.StartGameAsync();
@@ -368,7 +508,7 @@ namespace Tests
         public async Task StartGame_PlayersStartFarAway()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             _gameManager.Players[0].Rssi = 30;
 
             // Act
@@ -382,7 +522,7 @@ namespace Tests
         public async Task ChangeLight_GameIsRunning_LightChanges()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -407,7 +547,7 @@ namespace Tests
         public async Task ChangeLight_NotALight_ThrowsError()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act & Assert
@@ -418,7 +558,7 @@ namespace Tests
         public async Task EliminatePlayer_PlayerIsNotPlaying_NothingHappens()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _gameManager.EliminatePlayerAsync("device-1");
@@ -431,8 +571,8 @@ namespace Tests
         public async Task EliminatePlayer_DeviceIsTold()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-2");
 
@@ -448,7 +588,7 @@ namespace Tests
         public async Task PlayerMoved_PlayerIsNotPlaying_DoesNotMove()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _gameManager.PlayerMovedAsync("device-1", 50);
@@ -461,7 +601,7 @@ namespace Tests
         public async Task PlayerWon_EveryoneIsToldWhoWon()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -475,7 +615,7 @@ namespace Tests
         public async Task PlayerWon_PlayerIsNotPlaying_CantWin()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _gameManager.PlayerWon(_gameManager.Players[0]);
@@ -488,7 +628,7 @@ namespace Tests
         public async Task RemovePlayer_LastPlayingPlayerLeaves_GameIsOver()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -502,8 +642,8 @@ namespace Tests
         public async Task RemovePlayer_OnlyReadyPlayersAreLeft_GameStarts()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act

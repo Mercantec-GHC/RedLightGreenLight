@@ -8,13 +8,23 @@ namespace RedLightGreenLight.Services
         public const int GoalRssi = 25;
 
         private readonly List<PlayerDto> players = new();
+
+        // Works like lock(players), but allows await inside it
+        private readonly SemaphoreSlim _playersLock = new(1, 1);
+
         public IReadOnlyList<PlayerDto> Players
         {
             get
             {
-                lock (players)
+                _playersLock.Wait();
+
+                try
                 {
                     return players.ToArray();
+                }
+                finally
+                {
+                    _playersLock.Release();
                 }
             }
         }
@@ -29,12 +39,18 @@ namespace RedLightGreenLight.Services
 
         private readonly WebSocketService _webSocketService;
         private readonly ILogger<GameManager> _logger;
+        private readonly PlayerService _playerService;
         private readonly RoundResultService _roundResultService;
 
-        public GameManager(WebSocketService webSocketService, ILogger<GameManager> logger, RoundResultService roundResultService)
+        public GameManager(
+            WebSocketService webSocketService,
+            ILogger<GameManager> logger,
+            PlayerService playerService,
+            RoundResultService roundResultService)
         {
             _webSocketService = webSocketService;
             _logger = logger;
+            _playerService = playerService;
             _roundResultService = roundResultService;
 
             _logger.LogInformation($"Game manager created. Max players: {Settings.MaxPlayers}, difficulty: {Settings.Difficulty}.");
@@ -42,11 +58,13 @@ namespace RedLightGreenLight.Services
 
         #region Player Management
 
-        public void AddPlayer(string id)
+        public async Task AddPlayer(string id)
         {
             _logger.LogInformation($"Player {id} is trying to join the game.");
 
-            lock (players)
+            await _playersLock.WaitAsync();
+
+            try
             {
                 if (players.Any(p => p.Id == id))
                 {
@@ -62,14 +80,17 @@ namespace RedLightGreenLight.Services
                     return;
                 }
 
-                var name = NameGenerator.Generate(players.Select(p => p.Name));
-                var state = IsGameStarted() ? PlayerState.Spectating : PlayerState.Waiting;
+                var player = await _playerService.PreparePlayerAsync(id, players.Select(p => p.Name), IsGameStarted());
 
-                players.Add(new PlayerDto(id, name, state) { Rssi = FarRssi });
+                players.Add(player);
 
-                _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { name, state }));
+                await _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { player.Name, player.State }));
 
                 _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{Settings.MaxPlayers}.");
+            }
+            finally
+            {
+                _playersLock.Release();
             }
         }
 
@@ -77,7 +98,9 @@ namespace RedLightGreenLight.Services
         {
             bool allReady;
 
-            lock (players)
+            await _playersLock.WaitAsync();
+
+            try
             {
                 if (IsGameStarted())
                 {
@@ -116,7 +139,10 @@ namespace RedLightGreenLight.Services
 
                 _logger.LogInformation($"Player {playerId} is ready. Ready players: {readyCount}/{players.Count}.");
             }
-
+            finally
+            {
+                _playersLock.Release();
+            }
 
             await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerReady, playerId));
 
@@ -157,7 +183,9 @@ namespace RedLightGreenLight.Services
 
         public async Task RemovePlayerAsync(string playerId)
         {
-            lock (players)
+            await _playersLock.WaitAsync();
+
+            try
             {
                 if (players.RemoveAll(p => p.Id == playerId) == 0)
                 {
@@ -165,6 +193,10 @@ namespace RedLightGreenLight.Services
 
                     return;
                 }
+            }
+            finally
+            {
+                _playersLock.Release();
             }
 
             _logger.LogInformation($"Player {playerId} left the game (state: {State}). Players: {Players.Count}/{Settings.MaxPlayers}.");
@@ -374,9 +406,9 @@ namespace RedLightGreenLight.Services
             {
                 return;
             }
-            
+
             _logger.LogInformation("All players are ready. Starting the game...");
-         
+
             await StartGameAsync();
         }
 
@@ -386,9 +418,15 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Resetting the game. Removing {Players.Count} players.");
 
-            lock (players)
+            _playersLock.Wait();
+
+            try
             {
                 players.Clear();
+            }
+            finally
+            {
+                _playersLock.Release();
             }
 
             Settings = new GameSettings();

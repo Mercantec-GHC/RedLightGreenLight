@@ -3,73 +3,67 @@ using Domain;
 
 namespace RedLightGreenLight.Services.Repositories
 {
-    public class RoundResultRepository
+    public class RoundResultRepository : BaseRepository
     {
-        private readonly IDbContextFactory<AppDbContext> _contextFactory;
-
-        public RoundResultRepository(IDbContextFactory<AppDbContext> contextFactory)
+        public RoundResultRepository(IDbContextFactory<AppDbContext> contextFactory) : base(contextFactory)
         {
-            _contextFactory = contextFactory;
         }
 
-        public async Task<List<RoundResult>> GetRoundResultsAsync()
+        public Task<List<RoundResult>> GetRoundResultsAsync()
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            return await context.RoundResults.ToListAsync();
+            return UseContextAsync(context => context.RoundResults.ToListAsync());
         }
 
-        public async Task<List<RoundResult>> GetRoundResultsByRoundNumberAsync(int roundNumber)
+        public Task<List<RoundResult>> GetRoundResultsByRoundNumberAsync(int roundNumber)
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            return await context.RoundResults
+            return UseContextAsync(context => context.RoundResults
                 .Where(r => r.RoundNumber == roundNumber)
-                .ToListAsync();
+                .ToListAsync());
         }
 
-        public async Task<int> GetLatestRoundNumberAsync()
+        public Task<int> GetLatestRoundNumberAsync()
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            return await context.RoundResults
+            return UseContextAsync(context => context.RoundResults
                 .OrderByDescending(r => r.RoundNumber)
                 .Select(r => r.RoundNumber)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync());
         }
 
-        public async Task BulkInsertRoundResultAsync(List<RoundResult> roundResults)
+        public Task BulkInsertRoundResultAsync(List<RoundResult> roundResults)
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            context.RoundResults.AddRange(roundResults);
-
-            await context.SaveChangesAsync();
-        }
-
-        public async Task UpdateRoundResultAsync(RoundResult roundResult)
-        {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            context.RoundResults.Update(roundResult);
-         
-            await context.SaveChangesAsync();
-        }
-
-        public async Task DeleteRoundResultByIdAsync(int id)
-        {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            var roundStat = await context.RoundResults.FindAsync(id);
-
-            if (roundStat is null)
+            return UseContextAsync(async context =>
             {
-                return;
-            }
+                context.RoundResults.AddRange(roundResults);
 
-            context.RoundResults.Remove(roundStat);
+                await context.SaveChangesAsync();
+            });
+        }
 
-            await context.SaveChangesAsync();
+        public Task UpdateRoundResultAsync(RoundResult roundResult)
+        {
+            return UseContextAsync(async context =>
+            {
+                context.RoundResults.Update(roundResult);
+
+                await context.SaveChangesAsync();
+            });
+        }
+
+        public Task DeleteRoundResultByIdAsync(int id)
+        {
+            return UseContextAsync(async context =>
+            {
+                var roundStat = await context.RoundResults.FindAsync(id);
+
+                if (roundStat is null)
+                {
+                    return;
+                }
+
+                context.RoundResults.Remove(roundStat);
+
+                await context.SaveChangesAsync();
+            });
         }
     }
 }

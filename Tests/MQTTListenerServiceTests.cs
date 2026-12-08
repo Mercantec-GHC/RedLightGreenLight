@@ -16,7 +16,7 @@ namespace Tests
         {
             _webSocketService = new FakeWebSocketService();
 
-            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, new FakeRoundResultService());
+            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, Mocks.CreatePlayerService().Object, Mocks.CreateRoundResultService().Object);
 
             _listener = new MQTTListenerService(new ConfigurationBuilder().Build(), _gameManager, _webSocketService, NullLogger<MQTTListenerService>.Instance);
         }
@@ -77,8 +77,8 @@ namespace Tests
         public async Task HandleMessage_PlayerReadyEvent_PlayerIsReady()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
 
             // Act
             await _listener.HandleMessage("rlgl-arduino/device-1/events", """{ "event": "PlayerReady" }""");
@@ -92,8 +92,8 @@ namespace Tests
         public async Task HandleMessage_PlayerWaitingEvent_PlayerIsWaiting()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -108,7 +108,7 @@ namespace Tests
         public async Task HandleMessage_PlayerMovedWithSignalStrength_PlayerMoves()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Act
@@ -122,8 +122,8 @@ namespace Tests
         public async Task HandleMessage_PlayerEliminatedEvent_PlayerLoses()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
-            _gameManager.AddPlayer("device-2");
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-2");
 
@@ -139,7 +139,7 @@ namespace Tests
         public async Task HandleMessage_InvalidJson_DoesNotCrash()
         {
             // Arrange
-            _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-1");
 
             // Act
             await _listener.HandleMessage("rlgl-arduino/device-1/events", "this is not json");

@@ -120,7 +120,7 @@
 
     private async Task AddPlayerAsync()
     {
-        gameManager.AddPlayer(Guid.NewGuid().ToString());
+        await gameManager.AddPlayer(Guid.NewGuid().ToString());
 
         await ChangedAsync("Player added.");
     }

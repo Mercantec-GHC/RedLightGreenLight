@@ -15,7 +15,7 @@ namespace Tests
         {
             _webSocketService = new FakeWebSocketService();
 
-            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance);
+            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, new FakeRoundResultService());
 
             _gameHandler = new GameHandler(_gameManager, NullLogger<GameHandler>.Instance);
         }

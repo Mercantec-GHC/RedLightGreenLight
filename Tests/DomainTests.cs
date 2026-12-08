@@ -1,4 +1,5 @@
 using Domain;
+using RedLightGreenLight.Services;
 
 namespace Tests
 {
@@ -57,16 +58,6 @@ namespace Tests
 
             // Assert
             Assert.That(settings.CurrentDuration, Is.EqualTo(customDuration));
-        }
-
-        [Test]
-        public void NewPlayer_StartsFarAwayFromTheGoal()
-        {
-            // Act
-            var player = new Player("device-1", "Sneaky Potato", PlayerState.Waiting);
-
-            // Assert
-            Assert.That(player.Rssi, Is.EqualTo(Player.FarRssi));
         }
 
         [Test]

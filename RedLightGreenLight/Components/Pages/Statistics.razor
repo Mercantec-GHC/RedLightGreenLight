@@ -1,4 +1,5 @@
-﻿@inject StatsRepository statsRepository
+﻿@inject GameManager gameManager
+@inject RoundResultService roundResultService
 
 @page "/statistics"
 
@@ -6,30 +7,21 @@
 
 <h3>Statistics</h3>
 
-<button class="btn btn-primary" @onclick="AddTemplate">Add Template Round Stat</button>
-
-@foreach (var roundStat in roundStats)
+@foreach (var roundStat in roundResults)
 {
     <div class="round-stat">
-        <h4>Round @roundStat.Id</h4>
-        <p>Length: @roundStat.Length seconds</p>
-        <p>Players: @string.Join(", ", roundStat.Players)</p>
-        <p>Winner: @(roundStat.Winner ?? "No winner")</p>
+        <h4>Round @roundStat.RoundNumber</h4>
+        <p>Player: @(gameManager.Players.FirstOrDefault(p => p.Id == roundStat.PlayerId)?.Name ?? "Unknown")</p>
+        <p>Length: @roundStat.TimeAlive seconds</p>
+        <p>Winner: @(roundStat.IsWinner ? "Yes" : "No")</p>
     </div>
 }
 
 @code {
-    List<RoundStat> roundStats = new List<RoundStat>();
+    List<RoundResult> roundResults = new List<RoundResult>();
 
     protected override async Task OnInitializedAsync()
     {
-        roundStats = await statsRepository.GetAllRoundStatsAsync();
-    }
-
-    private async Task AddTemplate()
-    {
-        var newRoundStat = new RoundStat(60, new List<string> { "Player1", "Player2" }, "Player1");
-        await statsRepository.AddRoundStatAsync(newRoundStat);
-        roundStats = await statsRepository.GetAllRoundStatsAsync();
+        roundResults = await roundResultService.GetRoundResultsAsync();
     }
 }

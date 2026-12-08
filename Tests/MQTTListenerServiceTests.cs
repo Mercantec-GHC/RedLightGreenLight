@@ -16,7 +16,7 @@ namespace Tests
         {
             _webSocketService = new FakeWebSocketService();
 
-            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance);
+            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, new FakeRoundResultService());
 
             _listener = new MQTTListenerService(new ConfigurationBuilder().Build(), _gameManager, _webSocketService, NullLogger<MQTTListenerService>.Instance);
         }

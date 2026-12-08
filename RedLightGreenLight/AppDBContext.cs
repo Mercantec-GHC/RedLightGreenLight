@@ -5,13 +5,12 @@ namespace RedLightGreenLight
 {
     public class AppDbContext : DbContext
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options)
-            : base(options)
+        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
         }
 
-        public DbSet<RoundStat> RoundStats => Set<RoundStat>();
         public DbSet<Player> Players => Set<Player>();
+        public DbSet<RoundResult> RoundResults => Set<RoundResult>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

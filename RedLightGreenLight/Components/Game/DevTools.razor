@@ -56,7 +56,7 @@
 
                         <label class="devtools-distance" title="Fake signal strength to the router. Only shows the position, use the skull to eliminate.">
                             @* Lower signal strength is closer, so the slider is flipped to move right towards the goal *@
-                            <input type="range" class="form-range" min="@Player.GoalRssi" max="@Player.FarRssi" dir="rtl"
+                            <input type="range" class="form-range" min="@GameManager.GoalRssi" max="@GameManager.FarRssi" dir="rtl"
                                    value="@player.Rssi" disabled="@(player.State != PlayerState.Playing)"
                                    @oninput="e => MovePlayerAsync(player, e)" />
                             <span>@player.Rssi</span>
@@ -89,7 +89,7 @@
 @code {
     // Passing the list makes the dev tools re-render when the page does, e.g. when a player joins
     [Parameter, EditorRequired]
-    public IReadOnlyList<Player> Players { get; set; } = [];
+    public IReadOnlyList<PlayerDto> Players { get; set; } = [];
 
     // Lets the page update the rest of the game after an action
     [Parameter]
@@ -99,7 +99,7 @@
     private string message = string.Empty;
 
     // Works like a player walking: the same signal strength update a real Arduino sends
-    private async Task MovePlayerAsync(Player player, ChangeEventArgs e)
+    private async Task MovePlayerAsync(PlayerDto player, ChangeEventArgs e)
     {
         if (player.State != PlayerState.Playing || !int.TryParse(e.Value?.ToString(), out int value))
         {
@@ -125,35 +125,35 @@
         await ChangedAsync("Player added.");
     }
 
-    private async Task RemovePlayerAsync(Player player)
+    private async Task RemovePlayerAsync(PlayerDto player)
     {
         await gameManager.RemovePlayerAsync(player.Id);
 
         await ChangedAsync($"{player.Name} removed.");
     }
 
-    private async Task MarkPlayerAsReadyAsync(Player player)
+    private async Task MarkPlayerAsReadyAsync(PlayerDto player)
     {
         await gameManager.MarkPlayerAsReadyAsync(player.Id);
 
         await ChangedAsync($"{player.Name} is ready.");
     }
 
-    private async Task MarkPlayerAsWaitingAsync(Player player)
+    private async Task MarkPlayerAsWaitingAsync(PlayerDto player)
     {
         await gameManager.MarkPlayerAsWaitingAsync(player.Id);
 
         await ChangedAsync($"{player.Name} is waiting.");
     }
 
-    private async Task EliminatePlayerAsync(Player player)
+    private async Task EliminatePlayerAsync(PlayerDto player)
     {
         await gameManager.EliminatePlayerAsync(player.Id);
 
         await ChangedAsync($"{player.Name} was eliminated.");
     }
 
-    private async Task DeclareWinnerAsync(Player player)
+    private async Task DeclareWinnerAsync(PlayerDto player)
     {
         await gameManager.PlayerWon(player);
 
@@ -192,7 +192,7 @@
     {
         foreach (var player in gameManager.Players)
         {
-            player.Rssi = Player.FarRssi;
+            player.Rssi = GameManager.FarRssi;
         }
     }
 

@@ -2,59 +2,74 @@
 
 ```mermaid
 sequenceDiagram
-    participant D as Device (MQTT)
+    participant D as Arduino
     participant MQ as MQTT broker
     participant L as MQTTListenerService
     participant GM as GameManager
     participant GH as GameHandler
     participant WS as WebSocketService
-    participant UI as Home
+    participant UI as Web app (Home)
 
-    D->>MQ: rlgl-server/{id}/status "online"
+    D->>MQ: rlgl-arduino/{id}/status "online" (retained, will = "offline")
     MQ->>L: message
     L->>GM: AddPlayer(id)
+    Note over GM: Unique random name<br/>Game running → Spectating, else Waiting
+    GM->>WS: SendToDeviceById(PlayerJoined { name, state })
+    WS->>MQ: rlgl-server/{id}/events
+    MQ->>D: PlayerJoined → shows name or "Spectating"
     L->>WS: SendToWebApp(PlayerJoined)
     WS-->>UI: OnSignalR
 
-    D->>MQ: rlgl-server/{id}/events PlayerReady
+    D->>MQ: rlgl-arduino/{id}/events PlayerReady (TOUCH2, again = PlayerWaiting)
     MQ->>L: message
     L->>GM: MarkPlayerAsReadyAsync(id)
+    Note over GM: Previous game finished → everyone reset to Waiting (rematch)
     GM->>WS: SendToWebApp(PlayerReady)
-    Note over GM: All ready → StartGameAsync<br/>(needs ≥2 players)
+    WS-->>UI: OnSignalR
+    Note over GM: All players ready → StartGameAsync<br/>(also checked when a player leaves)
     GM->>WS: SendToEveryone(GameStarted)
-    WS->>MQ: rlgl-arduino/all/events
+    WS->>MQ: rlgl-server/all/events
+    MQ->>D: GameStarted → Playing
     WS-->>UI: OnSignalR
 
-    loop GameHandler polls every 250ms, runs while IsGameStarted
-        GH->>GM: ChangeLightAsync(Green/Yellow/Red)
-        GM->>WS: SendToEveryone(light event)
-        WS->>MQ: rlgl-arduino/all/events
+    loop GameHandler while IsGameStarted (checks every 100 ms)
+        GH->>GM: ChangeLightAsync(Green / Yellow / Red)
+        Note over GH: Random durations from Settings<br/>Yellow skipped on Hard
+        GM->>WS: SendToEveryone(GreenLight / YellowLight / RedLight)
+        WS->>MQ: rlgl-server/all/events
+        MQ->>D: LEDs + screen change colour
         WS-->>UI: OnSignalR
-        opt Device reports
-            D->>MQ: rlgl-server/{id}/events PlayerMoved + rssi (each new reading, filtered on Arduino)
+
+        opt Player gets closer to the router
+            D->>MQ: rlgl-arduino/{id}/events PlayerMoved + rssi<br/>(sampled every 100 ms, only sent when closer)
             MQ->>L: message
             L->>GM: PlayerMovedAsync(id, rssi)
-            Note over GM: rssi never eliminates, Arduino filters only increasing signal strength
             GM->>WS: SendToWebApp(PlayerMoved)
-            Note over GM: rssi ≤ GoalRssi (15) → PlayerWon → EndGameAsync
-            D->>MQ: rlgl-server/{id}/events PlayerMoved (accelerometer, no rssi)
-            MQ->>L: message
-            L->>GM: PlayerMovedAsync (log only)
-            D->>MQ: rlgl-server/{id}/events PlayerEliminated
+            WS-->>UI: Overview dot moves
+            Note over GM: rssi ≤ GoalRssi (25) → PlayerWon → EndGameAsync
+        end
+
+        opt Arduino moves during Red Light (IMU)
+            Note over D: Arduino eliminates itself
+            D->>MQ: rlgl-arduino/{id}/events PlayerEliminated
             MQ->>L: message
             L->>GM: EliminatePlayerAsync(id)
             GM->>WS: SendToDeviceById(PlayerEliminated) + SendToWebApp
-            WS->>MQ: rlgl-arduino/{id}/events
+            WS->>MQ: rlgl-server/{id}/events
+            Note over GM: No players Playing → EndGameAsync
         end
     end
 
-    Note over GM: No players Playing → EndGameAsync
-    GM->>WS: SendToEveryone(GameOver or PlayerWon)
-    WS->>MQ: rlgl-arduino/all/events
+    Note over GM: State = Finished<br/>Winner → others Lost
+    GM->>WS: SendToEveryone(PlayerWon { winner } or GameOver)
+    WS->>MQ: rlgl-server/all/events
+    MQ->>D: shows winner / "Game over"
     WS-->>UI: OnSignalR
 
-    D->>MQ: rlgl-server/{id}/status "offline"
-    MQ->>L: message
+    D--)MQ: disconnects (broker publishes will "offline")
+    MQ->>L: rlgl-arduino/{id}/status "offline"
     L->>GM: RemovePlayerAsync(id)
+    Note over GM: Ends the game if nobody is Playing,<br/>starts it if everyone left is ready
     L->>WS: SendToWebApp(PlayerLeft)
+    WS-->>UI: OnSignalR
 ```

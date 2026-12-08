@@ -38,7 +38,7 @@
             <p class="empty pitch-empty">Players show up here when they join.</p>
         }
 
-        @if (Racers.FirstOrDefault(p => p.State == PlayerState.Won) is Player winner)
+        @if (Racers.FirstOrDefault(p => p.State == PlayerState.Won) is PlayerDto winner)
         {
             <div class="winner-banner"><Icon Name="trophy" /> @winner.Name wins!</div>
         }
@@ -53,28 +53,28 @@
     private const double NotWonMaxProgress = 0.95;
 
     [Parameter, EditorRequired]
-    public IReadOnlyList<Player> Players { get; set; } = [];
+    public IReadOnlyList<PlayerDto> Players { get; set; } = [];
 
     // Player whose dot is highlighted, e.g. when hovered in the player list
     [Parameter]
     public string? HighlightedPlayerId { get; set; }
 
     // Spectators aren't in the game, so they aren't shown on the overview
-    private List<Player> Racers => Players.Where(p => p.State != PlayerState.Spectating).ToList();
+    private List<PlayerDto> Racers => Players.Where(p => p.State != PlayerState.Spectating).ToList();
 
     private double GetStartX(int index)
     {
         return (index + 0.5) * 100 / Racers.Count;
     }
 
-    private double GetProgress(Player player)
+    private double GetProgress(PlayerDto player)
     {
         if (player.State == PlayerState.Won)
         {
             return 1;
         }
 
-        double progress = Math.Clamp((double)(player.Rssi - Player.FarRssi) / (Player.GoalRssi - Player.FarRssi), 0, 1);
+        double progress = Math.Clamp((double)(player.Rssi - GameManager.FarRssi) / (GameManager.GoalRssi - GameManager.FarRssi), 0, 1);
 
         // Only the winner reaches the goal. Everyone else stops just outside the goal circle, so a player who lost close to it isn't drawn on it.
         return progress * NotWonMaxProgress;

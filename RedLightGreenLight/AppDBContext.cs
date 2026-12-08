@@ -18,7 +18,7 @@ namespace RedLightGreenLight
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<Player>()
-                .HasIndex(p => p.DeviceId)
+                .HasIndex(p => p.Id)
                 .IsUnique();
         }
     }

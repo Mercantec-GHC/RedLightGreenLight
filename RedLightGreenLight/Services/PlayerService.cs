@@ -15,11 +15,11 @@ namespace RedLightGreenLight.Services
 
         public async Task<PlayerDto> ConnectPlayerAsync(
             int playerId,
-            string deviceId)
+            string ID)
         {
             // Check whether this Arduino has connected before
             var player = await _db.Players
-                .FirstOrDefaultAsync(p => p.DeviceId == deviceId);
+                .FirstOrDefaultAsync(p => p.Id == ID);
 
             if (player == null)
             {
@@ -31,7 +31,7 @@ namespace RedLightGreenLight.Services
 
                 player = new Player
                 {
-                    DeviceId = deviceId,
+                    Id = ID,
                     Name = NameGenerator.Generate(namesInUse)
                 };
 
@@ -42,7 +42,7 @@ namespace RedLightGreenLight.Services
             return new PlayerDto(
                 playerId,
                 player.Name!,
-                deviceId,
+                ID,
                 PlayerState.Waiting
             );
         }

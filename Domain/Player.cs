@@ -1,13 +1,14 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace Domain
+﻿namespace Domain
 {
     public class Player
     {
-        public int Id { get; set; }
-        public string? DeviceId {  get; set; }
-        public string? Name { get; set; }
+        public string Id { get; set; }
+        public string Name { get; set; }
+
+        public Player(string id, string name)
+        {
+            Id = id;
+            Name = name;
+        }
     }
 }

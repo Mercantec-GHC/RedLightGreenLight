@@ -2,15 +2,12 @@
 {
     public class PlayerDto : Player
     {
-        public const int FarRssi = 80;
-        public const int GoalRssi = 25;
-        public int Rssi { get; set; } = FarRssi;
+        public int Rssi { get; set; }
         public PlayerState State { get; set; } = PlayerState.Waiting;
+        public DateTimeOffset? EliminatedAtUtc { get; set; }
 
-        public PlayerDto(int id, string name, string deviceId, PlayerState state)
+        public PlayerDto(string id, string name, PlayerState state) : base(id, name)
         {
-            DeviceId = deviceId;
-            Name = name;
             State = state;
         }
     }

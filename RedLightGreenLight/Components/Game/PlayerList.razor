@@ -22,7 +22,7 @@
 
 @code {
     [Parameter, EditorRequired]
-    public IReadOnlyList<Player> Players { get; set; } = [];
+    public IReadOnlyList<PlayerDto> Players { get; set; } = [];
 
     [Parameter]
     public int MaxPlayers { get; set; }
@@ -35,7 +35,7 @@
     public EventCallback<string?> HoveredPlayerIdChanged { get; set; }
 
     // Winner first, then playing, lost last. Other players keep their join order (OrderBy is stable).
-    private static int GetListOrder(Player player)
+    private static int GetListOrder(PlayerDto player)
     {
         return player.State switch
         {

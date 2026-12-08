@@ -7,6 +7,7 @@ namespace Tests
     public class GameManagerTests
     {
         private FakeWebSocketService _webSocketService = null!;
+        private FakeRoundResultService _roundResultService = null!;
         private GameManager _gameManager = null!;
 
         // Runs before every test, so every test gets a new game
@@ -15,7 +16,9 @@ namespace Tests
         {
             _webSocketService = new FakeWebSocketService();
 
-            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance);
+            _roundResultService = new FakeRoundResultService();
+
+            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, _roundResultService);
         }
 
         [TearDown]
@@ -33,6 +36,7 @@ namespace Tests
             // Assert
             Assert.That(_gameManager.Players.Count, Is.EqualTo(1));
             Assert.That(_gameManager.Players[0].State, Is.EqualTo(PlayerState.Waiting));
+            Assert.That(_gameManager.Players[0].Rssi, Is.EqualTo(GameManager.FarRssi));
         }
 
         [Test]
@@ -149,7 +153,7 @@ namespace Tests
             await _gameManager.MarkPlayerAsReadyAsync("device-2");
 
             // Act
-            await _gameManager.PlayerMovedAsync("device-1", Player.GoalRssi);
+            await _gameManager.PlayerMovedAsync("device-1", GameManager.GoalRssi);
 
             // Assert
             var winner = _gameManager.Players.First(p => p.Id == "device-1");
@@ -160,8 +164,83 @@ namespace Tests
         }
 
         [Test]
-        public async Task PlayerMoved_PlayerIsNotAtTheGoal_GameContinues()
+        public async Task PlayerMoved_PlayerReachesTheGoal_SavesRoundResults()
         {
+            // Arrange
+            _gameManager.AddPlayer("device-1");
+            _gameManager.AddPlayer("device-2");
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-2");
+
+            // Act
+            await _gameManager.PlayerMovedAsync("device-1", GameManager.GoalRssi);
+
+            // Assert
+            Assert.That(_roundResultService.SavedPlayers.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public async Task StartGame_RoundNumberIsOneAfterTheLatestSavedRound()
+        {
+            // Arrange
+            _roundResultService.LatestRoundNumber = 4;
+            _gameManager.AddPlayer("device-1");
+
+            // Act
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+
+            // Assert
+            Assert.That(_gameManager.CurrentRoundNumber, Is.EqualTo(5));
+        }
+
+        [Test]
+        public async Task StartGame_RemembersWhenTheGameStarted()
+        {
+            // Arrange
+            var before = DateTimeOffset.UtcNow;
+            _gameManager.AddPlayer("device-1");
+
+            // Act
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+
+            // Assert
+            Assert.That(_gameManager.StartedAtUtc, Is.GreaterThanOrEqualTo(before));
+        }
+
+        [Test]
+        public async Task EliminatePlayer_RemembersWhenThePlayerWasEliminated()
+        {
+            // Arrange
+            _gameManager.AddPlayer("device-1");
+            _gameManager.AddPlayer("device-2");
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-2");
+
+            // Act
+            await _gameManager.EliminatePlayerAsync("device-1");
+
+            // Assert
+            var player = _gameManager.Players.First(p => p.Id == "device-1");
+            Assert.That(player.EliminatedAtUtc, Is.Not.Null);
+        }
+
+        [Test]
+        public async Task PlayerMoved_PlayerReachesTheGoal_SavesTheCurrentRoundNumber()
+        {
+            // Arrange
+            _roundResultService.LatestRoundNumber = 2;
+            _gameManager.AddPlayer("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+
+            // Act
+            await _gameManager.PlayerMovedAsync("device-1", GameManager.GoalRssi);
+
+            // Assert
+            Assert.That(_roundResultService.SavedRoundNumber, Is.EqualTo(3));
+        }
+
+        [Test]
+        public async Task PlayerMoved_PlayerIsNotAtTheGoal_GameContinues()        {
             // Arrange
             _gameManager.AddPlayer("device-1");
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
@@ -296,7 +375,7 @@ namespace Tests
             await _gameManager.MarkPlayerAsReadyAsync("device-1");
 
             // Assert
-            Assert.That(_gameManager.Players[0].Rssi, Is.EqualTo(Player.FarRssi));
+            Assert.That(_gameManager.Players[0].Rssi, Is.EqualTo(GameManager.FarRssi));
         }
 
         [Test]
@@ -375,7 +454,7 @@ namespace Tests
             await _gameManager.PlayerMovedAsync("device-1", 50);
 
             // Assert
-            Assert.That(_gameManager.Players[0].Rssi, Is.EqualTo(Player.FarRssi));
+            Assert.That(_gameManager.Players[0].Rssi, Is.EqualTo(GameManager.FarRssi));
         }
 
         [Test]

@@ -25,10 +25,10 @@ namespace Tests
         public void PlayerList_ShowsPlayerNames()
         {
             // Arrange
-            var players = new List<Player>
+            var players = new List<PlayerDto>
             {
-                new Player("device-1", "Sneaky Potato", PlayerState.Waiting),
-                new Player("device-2", "Wobbly Penguin", PlayerState.Ready)
+                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Waiting),
+                new PlayerDto("device-2", "Wobbly Penguin", PlayerState.Ready)
             };
 
             // Act
@@ -45,9 +45,9 @@ namespace Tests
         public void PlayerList_ShowsPlayerCount()
         {
             // Arrange
-            var players = new List<Player>
+            var players = new List<PlayerDto>
             {
-                new Player("device-1", "Sneaky Potato", PlayerState.Waiting)
+                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Waiting)
             };
 
             // Act
@@ -64,7 +64,7 @@ namespace Tests
         {
             // Act
             var playerList = _context.Render<PlayerList>(parameters => parameters
-                .Add(p => p.Players, new List<Player>())
+                .Add(p => p.Players, new List<PlayerDto>())
                 .Add(p => p.MaxPlayers, 5));
 
             // Assert
@@ -75,10 +75,10 @@ namespace Tests
         public void Overview_ShowsOneDotPerPlayer()
         {
             // Arrange
-            var players = new List<Player>
+            var players = new List<PlayerDto>
             {
-                new Player("device-1", "Sneaky Potato", PlayerState.Playing),
-                new Player("device-2", "Wobbly Penguin", PlayerState.Playing)
+                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Playing),
+                new PlayerDto("device-2", "Wobbly Penguin", PlayerState.Playing)
             };
 
             // Act
@@ -93,10 +93,10 @@ namespace Tests
         public void Overview_SpectatorsAreNotShown()
         {
             // Arrange
-            var players = new List<Player>
+            var players = new List<PlayerDto>
             {
-                new Player("device-1", "Sneaky Potato", PlayerState.Playing),
-                new Player("device-2", "Wobbly Penguin", PlayerState.Spectating)
+                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Playing),
+                new PlayerDto("device-2", "Wobbly Penguin", PlayerState.Spectating)
             };
 
             // Act
@@ -112,9 +112,9 @@ namespace Tests
         public void Overview_PlayerWon_ShowsWinnerBanner()
         {
             // Arrange
-            var players = new List<Player>
+            var players = new List<PlayerDto>
             {
-                new Player("device-1", "Sneaky Potato", PlayerState.Won)
+                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Won)
             };
 
             // Act

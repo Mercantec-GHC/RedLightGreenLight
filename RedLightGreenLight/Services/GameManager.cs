@@ -4,8 +4,11 @@ namespace RedLightGreenLight.Services
 {
     public class GameManager
     {
-        private readonly List<Player> players = new();
-        public IReadOnlyList<Player> Players
+        public const int FarRssi = 80;
+        public const int GoalRssi = 25;
+
+        private readonly List<PlayerDto> players = new();
+        public IReadOnlyList<PlayerDto> Players
         {
             get
             {
@@ -20,13 +23,19 @@ namespace RedLightGreenLight.Services
 
         public GameState State { get; set; } = GameState.Waiting;
 
+        public int CurrentRoundNumber { get; set; }
+        public DateTimeOffset StartedAtUtc { get; set; }
+        public DateTimeOffset EndedAtUtc { get; set; }
+
         private readonly WebSocketService _webSocketService;
         private readonly ILogger<GameManager> _logger;
+        private readonly RoundResultService _roundResultService;
 
-        public GameManager(WebSocketService webSocketService, ILogger<GameManager> logger)
+        public GameManager(WebSocketService webSocketService, ILogger<GameManager> logger, RoundResultService roundResultService)
         {
             _webSocketService = webSocketService;
             _logger = logger;
+            _roundResultService = roundResultService;
 
             _logger.LogInformation($"Game manager created. Max players: {Settings.MaxPlayers}, difficulty: {Settings.Difficulty}.");
         }
@@ -56,7 +65,7 @@ namespace RedLightGreenLight.Services
                 var name = NameGenerator.Generate(players.Select(p => p.Name));
                 var state = IsGameStarted() ? PlayerState.Spectating : PlayerState.Waiting;
 
-                players.Add(new Player(id, name, state));
+                players.Add(new PlayerDto(id, name, state) { Rssi = FarRssi });
 
                 _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { name, state }));
 
@@ -91,7 +100,7 @@ namespace RedLightGreenLight.Services
                     foreach (var participant in players)
                     {
                         participant.State = PlayerState.Waiting;
-                        participant.Rssi = Player.FarRssi;
+                        participant.Rssi = FarRssi;
                     }
 
                     State = GameState.Waiting;
@@ -199,10 +208,13 @@ namespace RedLightGreenLight.Services
             foreach (var p in Players)
             {
                 p.State = PlayerState.Playing;
-                p.Rssi = Player.FarRssi;
+                p.Rssi = FarRssi;
             }
 
             State = GameState.GreenLight;
+
+            CurrentRoundNumber = await _roundResultService.GetLatestRoundNumberAsync() + 1;
+            StartedAtUtc = DateTimeOffset.UtcNow;
 
             _logger.LogInformation($"Game started with {Players.Count} players.");
 
@@ -255,6 +267,10 @@ namespace RedLightGreenLight.Services
 
             Players.Where(p => p != winner).ToList().ForEach(p => p.State = PlayerState.Lost);
 
+            EndedAtUtc = DateTimeOffset.UtcNow;
+
+            await _roundResultService.BulkInsertRoundResultAsync(Players.ToList(), CurrentRoundNumber, StartedAtUtc, EndedAtUtc);
+
             _logger.LogInformation($"Player {winner.Id} has won the game!");
 
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.PlayerWon, winner));
@@ -282,7 +298,7 @@ namespace RedLightGreenLight.Services
 
                 await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerMoved, playerId));
 
-                if (value <= Player.GoalRssi)
+                if (value <= GoalRssi)
                 {
                     await PlayerWon(player);
                 }
@@ -313,6 +329,8 @@ namespace RedLightGreenLight.Services
 
             player.State = PlayerState.Lost;
 
+            player.EliminatedAtUtc = DateTimeOffset.UtcNow;
+
             _logger.LogInformation($"Player {playerId} has been eliminated.");
 
             await _webSocketService.SendToDeviceByIdAsync(playerId, new WebSocketEvent(GameEvent.PlayerEliminated));
@@ -322,7 +340,7 @@ namespace RedLightGreenLight.Services
             await EndGameIfNoPlayersLeftAsync();
         }
 
-        public async Task PlayerWon(Player player)
+        public async Task PlayerWon(PlayerDto player)
         {
             if (!player.State.Equals(PlayerState.Playing))
             {

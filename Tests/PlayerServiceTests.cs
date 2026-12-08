@@ -104,5 +104,33 @@ namespace Tests
             Assert.That(player.Id, Is.EqualTo("device-1"));
             Assert.That(player.Rssi, Is.EqualTo(GameManager.FarRssi));
         }
+
+        [Test]
+        public async Task UpdatePlayer_NewName_IsSavedInTheDatabase()
+        {
+            // Arrange
+            await _repository.InsertPlayerAsync(new Player("device-1", "Sneaky Potato"));
+
+            // Act
+            await _service.UpdatePlayerAsync(new Player("device-1", "Speedy Snail"));
+
+            // Assert
+            var saved = await _repository.GetPlayerByIdAsync("device-1");
+            Assert.That(saved!.Name, Is.EqualTo("Speedy Snail"));
+        }
+
+        [Test]
+        public async Task UpdatePlayer_ArduinoJoinsAgain_GetsTheNewName()
+        {
+            // Arrange
+            await _service.PreparePlayerAsync("device-1", new List<string>(), false);
+            await _service.UpdatePlayerAsync(new Player("device-1", "Speedy Snail"));
+
+            // Act
+            var player = await _service.PreparePlayerAsync("device-1", new List<string>(), false);
+
+            // Assert
+            Assert.That(player.Name, Is.EqualTo("Speedy Snail"));
+        }
     }
 }

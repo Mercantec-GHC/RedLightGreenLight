@@ -197,6 +197,7 @@ namespace Tests
 
                     return new PlayerDto(id, id, PlayerState.Waiting);
                 });
+
             // Act
             var joins = new List<Task>();
 
@@ -209,6 +210,88 @@ namespace Tests
 
             // Assert
             Assert.That(_gameManager.Players.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task RenamePlayer_NewName_PlayerGetsTheNewName()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+
+            // Act
+            bool renamed = await _gameManager.RenamePlayerAsync("device-1", "Speedy Snail");
+
+            // Assert
+            Assert.That(renamed, Is.True);
+            Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Speedy Snail"));
+        }
+
+        [Test]
+        public async Task RenamePlayer_NewName_IsSavedByThePlayerService()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+
+            // Act
+            await _gameManager.RenamePlayerAsync("device-1", "Speedy Snail");
+
+            // Assert
+            _playerService.Verify(s => s.UpdatePlayerAsync(It.Is<Player>(p => p.Id == "device-1" && p.Name == "Speedy Snail")), Times.Once);
+        }
+
+        [Test]
+        public async Task RenamePlayer_NameHasSpaces_SpacesAreRemoved()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+
+            // Act
+            await _gameManager.RenamePlayerAsync("device-1", "  Speedy Snail  ");
+
+            // Assert
+            Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Speedy Snail"));
+        }
+
+        [Test]
+        public async Task RenamePlayer_EmptyName_IsNotRenamed()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            var oldName = _gameManager.Players[0].Name;
+
+            // Act
+            bool renamed = await _gameManager.RenamePlayerAsync("device-1", "   ");
+
+            // Assert
+            Assert.That(renamed, Is.False);
+            Assert.That(_gameManager.Players[0].Name, Is.EqualTo(oldName));
+            _playerService.Verify(s => s.UpdatePlayerAsync(It.IsAny<Player>()), Times.Never);
+        }
+
+        [Test]
+        public async Task RenamePlayer_NameIsUsedByAnotherPlayer_IsNotRenamed()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
+            var otherName = _gameManager.Players.First(p => p.Id == "device-2").Name;
+
+            // Act
+            bool renamed = await _gameManager.RenamePlayerAsync("device-1", otherName.ToUpper());
+
+            // Assert
+            Assert.That(renamed, Is.False);
+            _playerService.Verify(s => s.UpdatePlayerAsync(It.IsAny<Player>()), Times.Never);
+        }
+
+        [Test]
+        public async Task RenamePlayer_UnknownPlayer_IsNotRenamed()
+        {
+            // Act
+            bool renamed = await _gameManager.RenamePlayerAsync("unknown", "Speedy Snail");
+
+            // Assert
+            Assert.That(renamed, Is.False);
         }
 
         [Test]

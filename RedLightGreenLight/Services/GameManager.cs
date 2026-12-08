@@ -94,6 +94,52 @@ namespace RedLightGreenLight.Services
             }
         }
 
+        public async Task<bool> RenamePlayerAsync(string playerId, string name)
+        {
+            name = name.Trim();
+
+            if (string.IsNullOrEmpty(name))
+            {
+                _logger.LogWarning($"Player {playerId} cannot be renamed because the name is empty.");
+
+                return false;
+            }
+
+            await _playersLock.WaitAsync();
+
+            try
+            {
+                var player = players.FirstOrDefault(p => p.Id == playerId);
+
+                if (player is null)
+                {
+                    _logger.LogWarning($"Player {playerId} cannot be renamed because they were not found.");
+
+                    return false;
+                }
+
+                if (players.Any(p => p.Id != playerId && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    _logger.LogWarning($"Player {playerId} cannot be renamed to {name} because the name is in use.");
+
+                    return false;
+                }
+
+                // A plain Player, because the PlayerDto is not saved in the database
+                await _playerService.UpdatePlayerAsync(new Player(playerId, name));
+
+                player.Name = name;
+
+                _logger.LogInformation($"Player {playerId} was renamed to {name}.");
+
+                return true;
+            }
+            finally
+            {
+                _playersLock.Release();
+            }
+        }
+
         public async Task MarkPlayerAsReadyAsync(string playerId)
         {
             bool allReady;

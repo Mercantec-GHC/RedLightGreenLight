@@ -24,7 +24,7 @@
         <div class="side">
             <GameSettings Locked="gameManager.IsGameStarted()" OnChanged="StateHasChanged" />
 
-            <PlayerList Players="gameManager.Players" MaxPlayers="gameManager.Settings.MaxPlayers" @bind-HoveredPlayerId="hoveredPlayerId" />
+            <PlayerList Players="gameManager.Players" MaxPlayers="gameManager.Settings.MaxPlayers" @bind-HoveredPlayerId="hoveredPlayerId" OnChanged="StateHasChanged" />
         </div>
 
         <Overview Players="gameManager.Players" HighlightedPlayerId="@hoveredPlayerId" />

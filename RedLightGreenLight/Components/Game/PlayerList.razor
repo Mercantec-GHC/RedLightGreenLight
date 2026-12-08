@@ -1,3 +1,5 @@
+@inject GameManager gameManager
+
 <section class="panel players-panel">
     <div class="panel-heading">
         <h2 class="panel-title">Players</h2>
@@ -13,11 +15,33 @@
         @foreach (var player in Players.OrderBy(GetListOrder))
         {
             <li class="player" @onmouseenter="() => HoveredPlayerIdChanged.InvokeAsync(player.Id)" @onmouseleave="() => HoveredPlayerIdChanged.InvokeAsync(null)">
-                <span class="player-name">@player.Name</span>
+                @if (editingPlayerId == player.Id)
+                {
+                    <form class="rename-form" @onsubmit="() => SaveNameAsync(player)">
+                        @* Looks like the normal name, so it feels like editing the text directly *@
+                        <input class="player-name name-input" maxlength="20" @bind="newName" @bind:event="oninput" @onkeydown="CancelOnEscape" autofocus />
+
+                        <button type="button" class="icon-button" title="Random name" @onclick="() => GenerateRandomName(player)"><Icon Name="dice" /></button>
+                        <button type="submit" class="icon-button save" title="Save"><Icon Name="check" /></button>
+                        <button type="button" class="icon-button" title="Cancel" @onclick="CancelEditing"><Icon Name="x" /></button>
+                    </form>
+                }
+                else
+                {
+                    <span class="player-name">@player.Name</span>
+
+                    <button class="icon-button edit-name" title="Edit name" @onclick="() => StartEditing(player)"><Icon Name="pencil" /></button>
+                }
+
                 <span class="state state-@player.State.ToString().ToLower()">@player.State</span>
             </li>
         }
     </ul>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <p class="rename-error">@errorMessage</p>
+    }
 </section>
 
 @code {
@@ -33,6 +57,62 @@
 
     [Parameter]
     public EventCallback<string?> HoveredPlayerIdChanged { get; set; }
+
+    // Lets the page update the rest of the game after a player is renamed
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private string? editingPlayerId;
+    private string newName = string.Empty;
+    private string errorMessage = string.Empty;
+
+    private void StartEditing(PlayerDto player)
+    {
+        editingPlayerId = player.Id;
+
+        newName = player.Name;
+
+        errorMessage = string.Empty;
+    }
+
+    private void CancelEditing()
+    {
+        editingPlayerId = null;
+
+        errorMessage = string.Empty;
+    }
+
+    // Only avoids the other players' names, so the player can't get a name that is in use
+    private void GenerateRandomName(PlayerDto player)
+    {
+        var namesInUse = Players.Where(p => p.Id != player.Id).Select(p => p.Name);
+
+        newName = NameGenerator.Generate(namesInUse);
+    }
+
+    private void CancelOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CancelEditing();
+        }
+    }
+
+    private async Task SaveNameAsync(PlayerDto player)
+    {
+        bool renamed = await gameManager.RenamePlayerAsync(player.Id, newName);
+
+        if (!renamed)
+        {
+            errorMessage = "The name can't be empty or already in use.";
+
+            return;
+        }
+
+        CancelEditing();
+
+        await OnChanged.InvokeAsync();
+    }
 
     // Winner first, then playing, lost last. Other players keep their join order (OrderBy is stable).
     private static int GetListOrder(PlayerDto player)

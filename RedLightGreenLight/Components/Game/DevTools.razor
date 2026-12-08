@@ -54,7 +54,7 @@
                     <li>
                         <span class="player-name" title="@player.Name">@player.Name</span>
 
-                        <label class="devtools-distance" title="Fake signal strength to the router. Only shows the position, use the skull to eliminate.">
+                        <label class="devtools-distance" title="Fake signal strength to the router. Moving during red light eliminates the player.">
                             @* Lower signal strength is closer, so the slider is flipped to move right towards the goal *@
                             <input type="range" class="form-range" min="@GameManager.GoalRssi" max="@GameManager.FarRssi" dir="rtl"
                                    value="@player.Rssi" disabled="@(player.State != PlayerState.Playing)"
@@ -103,6 +103,16 @@
     {
         if (player.State != PlayerState.Playing || !int.TryParse(e.Value?.ToString(), out int value))
         {
+            return;
+        }
+
+        // A real Arduino eliminates itself when it moves during red light, so the fake player does the same
+        if (gameManager.State == GameState.RedLight)
+        {
+            player.Rssi = value;
+
+            await EliminatePlayerAsync(player);
+
             return;
         }
 

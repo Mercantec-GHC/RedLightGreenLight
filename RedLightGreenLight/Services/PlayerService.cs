@@ -1,4 +1,4 @@
-﻿
+
 using Domain;
 using Microsoft.EntityFrameworkCore;
 using RedLightGreenLight.Services.Repositories;
@@ -31,6 +31,11 @@ namespace RedLightGreenLight.Services
             var state = isGameStarted ? PlayerState.Spectating : PlayerState.Waiting;
 
             return new PlayerDto(player.Id, player.Name, state) { Rssi = GameManager.FarRssi };
+        }
+
+        public virtual async Task UpdatePlayerAsync(Player player)
+        {
+            await _playerRepository.UpdatePlayerAsync(player);
         }
     }
 }

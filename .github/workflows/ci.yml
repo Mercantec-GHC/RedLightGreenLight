@@ -68,7 +68,8 @@ jobs:
 
       - name: Create the database tables
         run: |
-          dotnet tool install --global dotnet-ef
+          dotnet restore RedLightGreenLight
+          dotnet tool install --global dotnet-ef --version 10.*
           dotnet ef database update --project RedLightGreenLight
 
       - name: Build image
@@ -97,7 +98,7 @@ jobs:
 
       - name: Show container logs
         if: always()
-        run: docker logs rlgl-webapp
+        run: docker logs rlgl-webapp || true
 
       - name: Stop container
         if: always()

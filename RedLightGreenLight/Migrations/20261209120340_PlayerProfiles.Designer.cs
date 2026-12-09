@@ -12,7 +12,7 @@ using RedLightGreenLight;
 namespace RedLightGreenLight.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261209112529_PlayerProfiles")]
+    [Migration("20261209120340_PlayerProfiles")]
     partial class PlayerProfiles
     {
         /// <inheritdoc />

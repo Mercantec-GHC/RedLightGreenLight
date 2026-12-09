@@ -58,26 +58,6 @@
     white-space: nowrap;
 }
 
-/* Same look as the name text, only a thin line shows it can be edited */
-.name-input {
-    box-sizing: border-box;
-    height: 1.5em;
-    padding: 0;
-    border: none;
-    border-bottom: 1px dashed var(--rl-muted);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 600;
-    line-height: inherit;
-    margin-right: 0.5rem;
-    outline: none;
-}
-
-    .name-input:focus {
-        border-bottom-color: var(--rl-text);
-    }
-
 /* Small icons without a button background */
 .icon-button {
     display: inline-flex;
@@ -96,31 +76,12 @@
         color: var(--rl-text);
     }
 
-    .icon-button.save:hover {
-        color: var(--bs-success);
-    }
-
-/* Only shows the pencil when hovering the player, so the list stays clean */
-.edit-name {
+.swap-player {
     margin-right: 0.5rem;
     opacity: 0;
 }
 
-    .player:hover .edit-name,
-    .edit-name:focus-visible {
+    .player:hover .swap-player,
+    .swap-player:focus-visible {
         opacity: 1;
     }
-
-.rename-form {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    margin: 0 0.5rem 0 0;
-}
-
-.rename-error {
-    margin: 0.5rem 0 0;
-    font-size: 0.8rem;
-    color: var(--bs-danger);
-}

@@ -37,7 +37,7 @@ namespace Tests
 
             // Assert
             Assert.That(_gameManager.Players.Count, Is.EqualTo(1));
-            Assert.That(_gameManager.Players[0].Id, Is.EqualTo("device-1"));
+            Assert.That(_gameManager.Players[0].DeviceId, Is.EqualTo("device-1"));
         }
 
         [Test]
@@ -84,7 +84,7 @@ namespace Tests
             await _listener.HandleMessage("rlgl-arduino/device-1/events", """{ "event": "PlayerReady" }""");
 
             // Assert
-            var player = _gameManager.Players.First(p => p.Id == "device-1");
+            var player = _gameManager.Players.First(p => p.DeviceId == "device-1");
             Assert.That(player.State, Is.EqualTo(PlayerState.Ready));
         }
 
@@ -100,7 +100,7 @@ namespace Tests
             await _listener.HandleMessage("rlgl-arduino/device-1/events", """{ "event": "PlayerWaiting" }""");
 
             // Assert
-            var player = _gameManager.Players.First(p => p.Id == "device-1");
+            var player = _gameManager.Players.First(p => p.DeviceId == "device-1");
             Assert.That(player.State, Is.EqualTo(PlayerState.Waiting));
         }
 
@@ -131,7 +131,7 @@ namespace Tests
             await _listener.HandleMessage("rlgl-arduino/device-1/events", """{ "event": "PlayerEliminated" }""");
 
             // Assert
-            var player = _gameManager.Players.First(p => p.Id == "device-1");
+            var player = _gameManager.Players.First(p => p.DeviceId == "device-1");
             Assert.That(player.State, Is.EqualTo(PlayerState.Lost));
         }
 

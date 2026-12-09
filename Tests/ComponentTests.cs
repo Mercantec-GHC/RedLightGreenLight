@@ -14,6 +14,7 @@ namespace Tests
         private BunitContext _context = null!;
         private FakeWebSocketService _webSocketService = null!;
         private GameManager _gameManager = null!;
+        private List<Player> _savedPlayers = null!;
 
         [SetUp]
         public void SetUp()
@@ -22,10 +23,14 @@ namespace Tests
 
             _webSocketService = new FakeWebSocketService();
 
-            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, Mocks.CreatePlayerService().Object, Mocks.CreateRoundResultService().Object);
+            _savedPlayers = new List<Player>();
 
-            // The player list uses the game manager to rename players
+            var playerService = Mocks.CreatePlayerService(_savedPlayers).Object;
+
+            _gameManager = new GameManager(_webSocketService, NullLogger<GameManager>.Instance, playerService, Mocks.CreateRoundResultService().Object);
+
             _context.Services.AddSingleton(_gameManager);
+            _context.Services.AddSingleton(playerService);
         }
 
         [TearDown]
@@ -42,8 +47,8 @@ namespace Tests
             // Arrange
             var players = new List<PlayerDto>
             {
-                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Waiting),
-                new PlayerDto("device-2", "Wobbly Penguin", PlayerState.Ready)
+                new PlayerDto("Sneaky Potato", "device-1", PlayerState.Waiting),
+                new PlayerDto("Wobbly Penguin", "device-2", PlayerState.Ready)
             };
 
             // Act
@@ -62,7 +67,7 @@ namespace Tests
             // Arrange
             var players = new List<PlayerDto>
             {
-                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Waiting)
+                new PlayerDto("Sneaky Potato", "device-1", PlayerState.Waiting)
             };
 
             // Act
@@ -87,7 +92,7 @@ namespace Tests
         }
 
         [Test]
-        public async Task PlayerList_ClickPencil_ShowsTheNameInATextBox()
+        public async Task PlayerList_ClickSwap_ShowsThePlayerPicker()
         {
             // Arrange
             await _gameManager.AddPlayer("device-1");
@@ -96,104 +101,225 @@ namespace Tests
                 .Add(p => p.Players, _gameManager.Players));
 
             // Act
-            playerList.Find(".edit-name").Click();
+            playerList.Find(".swap-player").Click();
 
             // Assert
-            Assert.That(playerList.Find(".rename-form input").GetAttribute("value"), Is.EqualTo(_gameManager.Players[0].Name));
+            Assert.That(playerList.FindAll(".picker-player"), Has.Count.EqualTo(1));
         }
 
         [Test]
-        public async Task PlayerList_SaveNewName_PlayerIsRenamed()
+        public async Task PlayerList_GameIsRunning_HasNoSwapButton()
         {
             // Arrange
             await _gameManager.AddPlayer("device-1");
+            _gameManager.State = GameState.GreenLight;
 
+            // Act
             var playerList = _context.Render<PlayerList>(parameters => parameters
                 .Add(p => p.Players, _gameManager.Players));
 
-            playerList.Find(".edit-name").Click();
-
-            // Act
-            playerList.Find(".rename-form input").Input("Speedy Snail");
-            playerList.Find(".rename-form").Submit();
-
             // Assert
-            Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Speedy Snail"));
-            Assert.That(playerList.FindAll(".rename-form"), Is.Empty);
-            Assert.That(playerList.Find(".player-name").TextContent, Is.EqualTo("Speedy Snail"));
+            Assert.That(playerList.FindAll(".swap-player"), Is.Empty);
         }
 
         [Test]
-        public async Task PlayerList_SaveEmptyName_ShowsError()
-        {
-            // Arrange
-            await _gameManager.AddPlayer("device-1");
-
-            var playerList = _context.Render<PlayerList>(parameters => parameters
-                .Add(p => p.Players, _gameManager.Players));
-
-            playerList.Find(".edit-name").Click();
-
-            // Act
-            playerList.Find(".rename-form input").Input("");
-            playerList.Find(".rename-form").Submit();
-
-            // Assert
-            Assert.That(playerList.Find(".rename-error").TextContent, Does.Contain("can't be empty"));
-        }
-
-        [Test]
-        public async Task PlayerList_ClickDice_GetsANameThatIsNotInUse()
+        public async Task PlayerPicker_MarksCurrentAndTakenPlayers()
         {
             // Arrange
             await _gameManager.AddPlayer("device-1");
             await _gameManager.AddPlayer("device-2");
-            var otherName = _gameManager.Players.First(p => p.Id == "device-2").Name;
-
-            var playerList = _context.Render<PlayerList>(parameters => parameters
-                .Add(p => p.Players, _gameManager.Players));
-
-            playerList.FindAll(".edit-name")[0].Click();
-            playerList.Find(".rename-form input").Input("");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
 
             // Act
-            playerList.Find(".rename-form button[title='Random name']").Click();
+            var picker = RenderPicker("device-1");
 
             // Assert
-            var newName = playerList.Find(".rename-form input").GetAttribute("value");
-            Assert.That(newName, Is.Not.Empty);
-            Assert.That(newName, Is.Not.EqualTo(otherName));
+            Assert.That(picker.FindAll(".picker-player"), Has.Count.EqualTo(3));
+            Assert.That(picker.FindAll(".picker-player.current"), Has.Count.EqualTo(1));
+            Assert.That(picker.Find(".picker-player.taken .state-taken").TextContent, Is.EqualTo("In use"));
         }
 
         [Test]
-        public async Task PlayerList_ClickCancel_NameIsNotChanged()
+        public async Task PlayerPicker_TakenPlayer_CantBeRenamed()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
+
+            // Act
+            var picker = RenderPicker("device-1");
+
+            // Assert
+            Assert.That(picker.Find(".picker-player.current").QuerySelector(".edit-name"), Is.Not.Null);
+            Assert.That(picker.Find(".picker-player.taken").QuerySelector(".edit-name"), Is.Null);
+        }
+
+        [Test]
+        public async Task PlayerPicker_ShowsWhenThePlayerLastPlayed()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato", null, DateTimeOffset.UtcNow.AddDays(-3)));
+            _savedPlayers.Add(new Player(11, "Wobbly Penguin"));
+
+            // Act
+            var picker = RenderPicker("device-1");
+
+            // Assert
+            Assert.That(picker.Markup, Does.Contain("Played 3 days ago"));
+            Assert.That(picker.Markup, Does.Contain("Never played"));
+        }
+
+        [Test]
+        public async Task PlayerPicker_ClickFreePlayer_DeviceSwapsPlayer()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
+
+            var picker = RenderPicker("device-1");
+
+            // Act
+            picker.FindAll(".picker-player").First(p => p.TextContent.Contains("Sneaky Potato")).Click();
+
+            // Assert
+            Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Sneaky Potato"));
+        }
+
+        [Test]
+        public async Task PlayerPicker_SaveNewName_PlayerIsRenamed()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+
+            var picker = RenderPicker("device-1");
+
+            picker.Find(".edit-name").Click();
+
+            // Act
+            picker.Find(".rename-form input").Input("Speedy Snail");
+            picker.Find(".rename-form").Submit();
+
+            // Assert
+            Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Speedy Snail"));
+            Assert.That(picker.FindAll(".rename-form"), Is.Empty);
+            Assert.That(picker.Find(".player-name").TextContent, Is.EqualTo("Speedy Snail"));
+        }
+
+        [Test]
+        public async Task PlayerPicker_SaveEmptyName_ShowsError()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+
+            var picker = RenderPicker("device-1");
+
+            picker.Find(".edit-name").Click();
+
+            // Act
+            picker.Find(".rename-form input").Input("");
+            picker.Find(".rename-form").Submit();
+
+            // Assert
+            Assert.That(picker.Find(".rename-error").TextContent, Does.Contain("can't be empty"));
+        }
+
+        [Test]
+        public async Task PlayerPicker_ClickDice_GetsANameThatIsNotSaved()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
+
+            var picker = RenderPicker("device-1");
+
+            picker.Find(".picker-player.current .edit-name").Click();
+            picker.Find(".rename-form input").Input("");
+
+            // Act
+            picker.Find(".rename-form button[title='Random name']").Click();
+
+            // Assert
+            var newName = picker.Find(".rename-form input").GetAttribute("value");
+            Assert.That(newName, Is.Not.Empty);
+            Assert.That(newName, Is.Not.EqualTo("Sneaky Potato"));
+        }
+
+        [Test]
+        public async Task PlayerPicker_ClickCancel_NameIsNotChanged()
         {
             // Arrange
             await _gameManager.AddPlayer("device-1");
             var oldName = _gameManager.Players[0].Name;
 
-            var playerList = _context.Render<PlayerList>(parameters => parameters
-                .Add(p => p.Players, _gameManager.Players));
+            var picker = RenderPicker("device-1");
 
-            playerList.Find(".edit-name").Click();
-            playerList.Find(".rename-form input").Input("Speedy Snail");
+            picker.Find(".edit-name").Click();
+            picker.Find(".rename-form input").Input("Speedy Snail");
 
             // Act
-            playerList.Find(".rename-form button[title=Cancel]").Click();
+            picker.Find(".rename-form button[title=Cancel]").Click();
 
             // Assert
             Assert.That(_gameManager.Players[0].Name, Is.EqualTo(oldName));
-            Assert.That(playerList.FindAll(".rename-form"), Is.Empty);
+            Assert.That(picker.FindAll(".rename-form"), Is.Empty);
         }
 
+        [Test]
+        public async Task PlayerPicker_CreatePlayer_PlayerIsAddedToTheList()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+
+            var picker = RenderPicker("device-1");
+
+            picker.Find(".new-player").Click();
+
+            // Act
+            picker.Find(".create-form input").Input("Speedy Snail");
+            picker.Find(".create-form").Submit();
+
+            // Assert
+            Assert.That(_savedPlayers.Select(p => p.Name), Does.Contain("Speedy Snail"));
+            Assert.That(picker.Find(".picker-player .player-name").TextContent, Is.EqualTo("Speedy Snail"));
+            Assert.That(picker.FindAll(".create-form"), Is.Empty);
+        }
+
+        [Test]
+        public async Task PlayerPicker_CreatePlayerWithNameInUse_ShowsError()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
+
+            var picker = RenderPicker("device-1");
+
+            picker.Find(".new-player").Click();
+
+            // Act
+            picker.Find(".create-form input").Input("sneaky potato");
+            picker.Find(".create-form").Submit();
+
+            // Assert
+            Assert.That(picker.Find(".rename-error").TextContent, Does.Contain("already in use"));
+            Assert.That(_savedPlayers, Has.Count.EqualTo(2));
+        }
+
+        private IRenderedComponent<PlayerPicker> RenderPicker(string deviceId)
+        {
+            var device = _gameManager.Players.First(p => p.DeviceId == deviceId);
+
+            return _context.Render<PlayerPicker>(parameters => parameters
+                .Add(p => p.Device, device));
+        }
         [Test]
         public void Overview_ShowsOneDotPerPlayer()
         {
             // Arrange
             var players = new List<PlayerDto>
             {
-                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Playing),
-                new PlayerDto("device-2", "Wobbly Penguin", PlayerState.Playing)
+                new PlayerDto("Sneaky Potato", "device-1", PlayerState.Playing),
+                new PlayerDto("Wobbly Penguin", "device-2", PlayerState.Playing)
             };
 
             // Act
@@ -210,8 +336,8 @@ namespace Tests
             // Arrange
             var players = new List<PlayerDto>
             {
-                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Playing),
-                new PlayerDto("device-2", "Wobbly Penguin", PlayerState.Spectating)
+                new PlayerDto("Sneaky Potato", "device-1", PlayerState.Playing),
+                new PlayerDto("Wobbly Penguin", "device-2", PlayerState.Spectating)
             };
 
             // Act
@@ -229,7 +355,7 @@ namespace Tests
             // Arrange
             var players = new List<PlayerDto>
             {
-                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Won)
+                new PlayerDto("Sneaky Potato", "device-1", PlayerState.Won)
             };
 
             // Act
@@ -247,7 +373,7 @@ namespace Tests
             var roundResultService = Mocks.CreateRoundResultService();
             roundResultService.Setup(s => s.GetPlayerStatsAsync()).ReturnsAsync(new List<PlayerStats>
             {
-                new PlayerStats { PlayerId = "device-1", Name = "Sneaky Potato", Wins = 3, Rival = "Wobbly Penguin" }
+                new PlayerStats { PlayerId = 1, Name = "Sneaky Potato", Wins = 3, Rival = "Wobbly Penguin" }
             });
             _context.Services.AddSingleton(roundResultService.Object);
 

@@ -9,6 +9,7 @@ namespace Tests
     {
         private FakeWebSocketService _webSocketService = null!;
         private Mock<PlayerService> _playerService = null!;
+        private List<Player> _savedPlayers = null!;
         private Mock<RoundResultService> _roundResultService = null!;
         private GameManager _gameManager = null!;
 
@@ -18,7 +19,9 @@ namespace Tests
         {
             _webSocketService = new FakeWebSocketService();
 
-            _playerService = Mocks.CreatePlayerService();
+            _savedPlayers = new List<Player>();
+
+            _playerService = Mocks.CreatePlayerService(_savedPlayers);
 
             _roundResultService = Mocks.CreateRoundResultService();
 
@@ -79,7 +82,7 @@ namespace Tests
             await _gameManager.AddPlayer("device-2");
 
             // Assert
-            var newPlayer = _gameManager.Players.First(p => p.Id == "device-2");
+            var newPlayer = _gameManager.Players.First(p => p.DeviceId == "device-2");
             Assert.That(newPlayer.State, Is.EqualTo(PlayerState.Spectating));
         }
 
@@ -89,7 +92,7 @@ namespace Tests
             // Arrange
             _playerService
                 .Setup(s => s.PreparePlayerAsync("device-1", It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()))
-                .ReturnsAsync(new PlayerDto("device-1", "Saved Name", PlayerState.Waiting));
+                .ReturnsAsync(new PlayerDto("Saved Name", "device-1", PlayerState.Waiting));
 
             // Act
             await _gameManager.AddPlayer("device-1");
@@ -219,7 +222,7 @@ namespace Tests
             await _gameManager.AddPlayer("device-1");
 
             // Act
-            bool renamed = await _gameManager.RenamePlayerAsync("device-1", "Speedy Snail");
+            bool renamed = await _gameManager.RenamePlayerAsync(1, "Speedy Snail");
 
             // Assert
             Assert.That(renamed, Is.True);
@@ -233,10 +236,10 @@ namespace Tests
             await _gameManager.AddPlayer("device-1");
 
             // Act
-            await _gameManager.RenamePlayerAsync("device-1", "Speedy Snail");
+            await _gameManager.RenamePlayerAsync(1, "Speedy Snail");
 
             // Assert
-            _playerService.Verify(s => s.UpdatePlayerAsync(It.Is<Player>(p => p.Id == "device-1" && p.Name == "Speedy Snail")), Times.Once);
+            _playerService.Verify(s => s.UpdatePlayerAsync(It.Is<Player>(p => p.Id == 1 && p.Name == "Speedy Snail")), Times.Once);
         }
 
         [Test]
@@ -246,7 +249,7 @@ namespace Tests
             await _gameManager.AddPlayer("device-1");
 
             // Act
-            await _gameManager.RenamePlayerAsync("device-1", "  Speedy Snail  ");
+            await _gameManager.RenamePlayerAsync(1, "  Speedy Snail  ");
 
             // Assert
             Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Speedy Snail"));
@@ -260,7 +263,7 @@ namespace Tests
             var oldName = _gameManager.Players[0].Name;
 
             // Act
-            bool renamed = await _gameManager.RenamePlayerAsync("device-1", "   ");
+            bool renamed = await _gameManager.RenamePlayerAsync(1, "   ");
 
             // Assert
             Assert.That(renamed, Is.False);
@@ -274,10 +277,10 @@ namespace Tests
             // Arrange
             await _gameManager.AddPlayer("device-1");
             await _gameManager.AddPlayer("device-2");
-            var otherName = _gameManager.Players.First(p => p.Id == "device-2").Name;
+            var otherName = _gameManager.Players.First(p => p.DeviceId == "device-2").Name;
 
             // Act
-            bool renamed = await _gameManager.RenamePlayerAsync("device-1", otherName.ToUpper());
+            bool renamed = await _gameManager.RenamePlayerAsync(1, otherName.ToUpper());
 
             // Assert
             Assert.That(renamed, Is.False);
@@ -288,10 +291,85 @@ namespace Tests
         public async Task RenamePlayer_UnknownPlayer_IsNotRenamed()
         {
             // Act
-            bool renamed = await _gameManager.RenamePlayerAsync("unknown", "Speedy Snail");
+            bool renamed = await _gameManager.RenamePlayerAsync(99, "Speedy Snail");
 
             // Assert
             Assert.That(renamed, Is.False);
+        }
+
+        [Test]
+        public async Task RenamePlayer_PlayerNotInTheGame_IsRenamed()
+        {
+            // Arrange
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
+
+            // Act
+            bool renamed = await _gameManager.RenamePlayerAsync(10, "Speedy Snail");
+
+            // Assert
+            Assert.That(renamed, Is.True);
+            Assert.That(_savedPlayers[0].Name, Is.EqualTo("Speedy Snail"));
+        }
+
+        [Test]
+        public async Task RenamePlayer_NameIsUsedByAPlayerNotInTheGame_IsNotRenamed()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
+
+            // Act
+            bool renamed = await _gameManager.RenamePlayerAsync(1, "sneaky potato");
+
+            // Assert
+            Assert.That(renamed, Is.False);
+        }
+
+        [Test]
+        public async Task SwapPlayer_FreePlayer_DeviceGetsTheNewPlayer()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
+
+            // Act
+            bool swapped = await _gameManager.SwapPlayerAsync("device-1", 10);
+
+            // Assert
+            Assert.That(swapped, Is.True);
+            Assert.That(_gameManager.Players[0].DeviceId, Is.EqualTo("device-1"));
+            Assert.That(_gameManager.Players[0].Id, Is.EqualTo(10));
+            Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Sneaky Potato"));
+        }
+
+        [Test]
+        public async Task SwapPlayer_PlayerUsedByAnotherDevice_IsNotSwapped()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
+
+            // Act
+            bool swapped = await _gameManager.SwapPlayerAsync("device-1", 2);
+
+            // Assert
+            Assert.That(swapped, Is.False);
+            Assert.That(_gameManager.Players.First(p => p.DeviceId == "device-1").Id, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task SwapPlayer_GameIsRunning_IsNotSwapped()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
+            _gameManager.State = GameState.GreenLight;
+
+            // Act
+            bool swapped = await _gameManager.SwapPlayerAsync("device-1", 10);
+
+            // Assert
+            Assert.That(swapped, Is.False);
         }
 
         [Test]
@@ -338,7 +416,7 @@ namespace Tests
             await _gameManager.EliminatePlayerAsync("device-1");
 
             // Assert
-            var player = _gameManager.Players.First(p => p.Id == "device-1");
+            var player = _gameManager.Players.First(p => p.DeviceId == "device-1");
             Assert.That(player.State, Is.EqualTo(PlayerState.Lost));
             Assert.That(_gameManager.IsGameStarted(), Is.True);
         }
@@ -389,8 +467,8 @@ namespace Tests
             await _gameManager.PlayerMovedAsync("device-1", GameManager.GoalRssi);
 
             // Assert
-            var winner = _gameManager.Players.First(p => p.Id == "device-1");
-            var loser = _gameManager.Players.First(p => p.Id == "device-2");
+            var winner = _gameManager.Players.First(p => p.DeviceId == "device-1");
+            var loser = _gameManager.Players.First(p => p.DeviceId == "device-2");
             Assert.That(winner.State, Is.EqualTo(PlayerState.Won));
             Assert.That(loser.State, Is.EqualTo(PlayerState.Lost));
             Assert.That(_gameManager.State, Is.EqualTo(GameState.Finished));
@@ -457,7 +535,7 @@ namespace Tests
             await _gameManager.EliminatePlayerAsync("device-1");
 
             // Assert
-            var player = _gameManager.Players.First(p => p.Id == "device-1");
+            var player = _gameManager.Players.First(p => p.DeviceId == "device-1");
             Assert.That(player.EliminatedAtUtc, Is.Not.Null);
         }
 
@@ -534,7 +612,7 @@ namespace Tests
             await _gameManager.MarkPlayerAsWaitingAsync("device-1");
 
             // Assert
-            var player = _gameManager.Players.First(p => p.Id == "device-1");
+            var player = _gameManager.Players.First(p => p.DeviceId == "device-1");
             Assert.That(player.State, Is.EqualTo(PlayerState.Waiting));
         }
 

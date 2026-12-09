@@ -23,11 +23,11 @@ namespace Tests
             _repository = new RoundResultRepository(factory);
 
             var playerRepository = new PlayerRepository(factory);
-            await playerRepository.InsertPlayerAsync(new Player("device-1", "Sneaky Potato"));
-            await playerRepository.InsertPlayerAsync(new Player("device-2", "Wobbly Penguin"));
+            await playerRepository.InsertPlayerAsync(new Player(1, "Sneaky Potato"));
+            await playerRepository.InsertPlayerAsync(new Player(2, "Wobbly Penguin"));
         }
 
-        private static RoundResult CreateResult(int roundNumber, string playerId, int timeAlive = 10)
+        private static RoundResult CreateResult(int roundNumber, int playerId, int timeAlive = 10)
         {
             return new RoundResult
             {
@@ -63,8 +63,8 @@ namespace Tests
             // Arrange
             var results = new List<RoundResult>
             {
-                CreateResult(1, "device-1"),
-                CreateResult(1, "device-2")
+                CreateResult(1, 1),
+                CreateResult(1, 2)
             };
 
             // Act
@@ -81,9 +81,9 @@ namespace Tests
             // Arrange
             await _repository.BulkInsertRoundResultAsync(new List<RoundResult>
             {
-                CreateResult(1, "device-1"),
-                CreateResult(3, "device-1"),
-                CreateResult(2, "device-1")
+                CreateResult(1, 1),
+                CreateResult(3, 1),
+                CreateResult(2, 1)
             });
 
             // Act
@@ -99,9 +99,9 @@ namespace Tests
             // Arrange
             await _repository.BulkInsertRoundResultAsync(new List<RoundResult>
             {
-                CreateResult(1, "device-1"),
-                CreateResult(2, "device-1"),
-                CreateResult(2, "device-2")
+                CreateResult(1, 1),
+                CreateResult(2, 1),
+                CreateResult(2, 2)
             });
 
             // Act
@@ -116,7 +116,7 @@ namespace Tests
         public async Task UpdateRoundResult_ChangesTheSavedResult()
         {
             // Arrange
-            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, "device-1", timeAlive: 10) });
+            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, 1, timeAlive: 10) });
             var result = (await _repository.GetRoundResultsAsync())[0];
             result.TimeAlive = 42;
 
@@ -132,7 +132,7 @@ namespace Tests
         public async Task DeleteRoundResultById_RemovesTheResult()
         {
             // Arrange
-            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, "device-1") });
+            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, 1) });
             int id = (await _repository.GetRoundResultsAsync())[0].Id;
 
             // Act
@@ -147,7 +147,7 @@ namespace Tests
         public async Task DeleteRoundResultById_UnknownId_DoesNothing()
         {
             // Arrange
-            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, "device-1") });
+            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, 1) });
 
             // Act
             await _repository.DeleteRoundResultByIdAsync(999);
@@ -161,7 +161,7 @@ namespace Tests
         public async Task GetRoundResults_IncludesThePlayerName()
         {
             // Arrange
-            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, "device-1") });
+            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, 1) });
 
             // Act
             var saved = await _repository.GetRoundResultsAsync();

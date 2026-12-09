@@ -71,4 +71,11 @@
             stats = await roundResultService.GetPlayerStatsAsync();
         }
     }
+
+    public async Task ReloadAsync()
+    {
+        stats = await roundResultService.GetPlayerStatsAsync();
+
+        StateHasChanged();
+    }
 }

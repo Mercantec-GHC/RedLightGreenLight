@@ -26,12 +26,12 @@ namespace Tests
             _service = new RoundResultService(new RoundResultRepository(factory));
 
             _playerRepository = new PlayerRepository(factory);
-            await _playerRepository.InsertPlayerAsync(new Player("device-1", "Player device-1"));
-            await _playerRepository.InsertPlayerAsync(new Player("device-2", "Player device-2"));
+            await _playerRepository.InsertPlayerAsync(new Player(1, "Player 1"));
+            await _playerRepository.InsertPlayerAsync(new Player(2, "Player 2"));
         }
 
         // Saves a round where every player is named "Player <id>". Null eliminated means they survived the whole 30 seconds.
-        private async Task SaveRoundAsync(int roundNumber, params (string Id, PlayerState State, int? EliminatedAfter)[] players)
+        private async Task SaveRoundAsync(int roundNumber, params (int Id, PlayerState State, int? EliminatedAfter)[] players)
         {
             var playerDtos = new List<PlayerDto>();
 
@@ -42,10 +42,9 @@ namespace Tests
                     await _playerRepository.InsertPlayerAsync(new Player(player.Id, $"Player {player.Id}"));
                 }
 
-                playerDtos.Add(new PlayerDto(player.Id, $"Player {player.Id}", player.State)
-                {
-                    EliminatedAtUtc = player.EliminatedAfter is int seconds ? _startedAt.AddSeconds(seconds) : null
-                });
+                DateTimeOffset? eliminatedAtUtc = player.EliminatedAfter is int seconds ? _startedAt.AddSeconds(seconds) : null;
+
+                playerDtos.Add(new PlayerDto(player.Id, $"Player {player.Id}", $"device-{player.Id}", player.State, eliminatedAtUtc));
             }
 
             await _service.BulkInsertRoundResultAsync(playerDtos, roundNumber, _startedAt, _startedAt.AddSeconds(30));
@@ -57,8 +56,8 @@ namespace Tests
             // Arrange
             var players = new List<PlayerDto>
             {
-                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Won),
-                new PlayerDto("device-2", "Wobbly Penguin", PlayerState.Lost)
+                new PlayerDto(1, "Sneaky Potato", "device-1", PlayerState.Won),
+                new PlayerDto(2, "Wobbly Penguin", "device-2", PlayerState.Lost)
             };
 
             // Act
@@ -67,14 +66,28 @@ namespace Tests
             // Assert
             var results = await _service.GetRoundResultsAsync();
             Assert.That(results.Count, Is.EqualTo(2));
-            Assert.That(results.Select(r => r.PlayerId), Is.EquivalentTo(new[] { "device-1", "device-2" }));
+            Assert.That(results.Select(r => r.PlayerId), Is.EquivalentTo(new[] { 1, 2 }));
         }
 
+        [Test]
+        public async Task BulkInsertRoundResult_SavesThePlayerAndNotTheDevice()
+        {
+            // Arrange
+            await _playerRepository.InsertPlayerAsync(new Player(10, "Speedy Snail"));
+            var players = new List<PlayerDto> { new PlayerDto(10, "Speedy Snail", "device-9", PlayerState.Won) };
+
+            // Act
+            await _service.BulkInsertRoundResultAsync(players, 1, _startedAt, _startedAt.AddSeconds(30));
+
+            // Assert
+            var results = await _service.GetRoundResultsAsync();
+            Assert.That(results.Single().PlayerId, Is.EqualTo(10));
+        }
         [Test]
         public async Task BulkInsertRoundResult_SavesTheRoundNumber()
         {
             // Arrange
-            var players = new List<PlayerDto> { new PlayerDto("device-1", "Sneaky Potato", PlayerState.Won) };
+            var players = new List<PlayerDto> { new PlayerDto(1, "Sneaky Potato", "device-1", PlayerState.Won) };
 
             // Act
             await _service.BulkInsertRoundResultAsync(players, 7, _startedAt, _startedAt.AddSeconds(30));
@@ -88,7 +101,7 @@ namespace Tests
         public async Task BulkInsertRoundResult_PlayerNotEliminated_TimeAliveIsTheWholeRound()
         {
             // Arrange
-            var players = new List<PlayerDto> { new PlayerDto("device-1", "Sneaky Potato", PlayerState.Won) };
+            var players = new List<PlayerDto> { new PlayerDto(1, "Sneaky Potato", "device-1", PlayerState.Won) };
 
             // Act
             await _service.BulkInsertRoundResultAsync(players, 1, _startedAt, _startedAt.AddSeconds(30));
@@ -102,10 +115,7 @@ namespace Tests
         public async Task BulkInsertRoundResult_EliminatedPlayer_TimeAliveIsUntilEliminated()
         {
             // Arrange
-            var player = new PlayerDto("device-1", "Sneaky Potato", PlayerState.Lost)
-            {
-                EliminatedAtUtc = _startedAt.AddSeconds(12)
-            };
+            var player = new PlayerDto(1, "Sneaky Potato", "device-1", PlayerState.Lost, _startedAt.AddSeconds(12));
 
             // Act
             await _service.BulkInsertRoundResultAsync(new List<PlayerDto> { player }, 1, _startedAt, _startedAt.AddSeconds(30));
@@ -121,8 +131,8 @@ namespace Tests
             // Arrange
             var players = new List<PlayerDto>
             {
-                new PlayerDto("device-1", "Sneaky Potato", PlayerState.Won),
-                new PlayerDto("device-2", "Wobbly Penguin", PlayerState.Lost)
+                new PlayerDto(1, "Sneaky Potato", "device-1", PlayerState.Won),
+                new PlayerDto(2, "Wobbly Penguin", "device-2", PlayerState.Lost)
             };
 
             // Act
@@ -130,23 +140,23 @@ namespace Tests
 
             // Assert
             var results = await _service.GetRoundResultsAsync();
-            Assert.That(results.First(r => r.PlayerId == "device-1").IsWinner, Is.True);
-            Assert.That(results.First(r => r.PlayerId == "device-2").IsWinner, Is.False);
+            Assert.That(results.First(r => r.PlayerId == 1).IsWinner, Is.True);
+            Assert.That(results.First(r => r.PlayerId == 2).IsWinner, Is.False);
         }
 
         [Test]
         public async Task GetPlayerStats_MostWinsFirst()
         {
             // Arrange
-            await SaveRoundAsync(1, ("device-1", PlayerState.Won, null), ("device-2", PlayerState.Lost, 5));
-            await SaveRoundAsync(2, ("device-1", PlayerState.Lost, 5), ("device-2", PlayerState.Won, null));
-            await SaveRoundAsync(3, ("device-1", PlayerState.Lost, 5), ("device-2", PlayerState.Won, null));
+            await SaveRoundAsync(1, (1, PlayerState.Won, null), (2, PlayerState.Lost, 5));
+            await SaveRoundAsync(2, (1, PlayerState.Lost, 5), (2, PlayerState.Won, null));
+            await SaveRoundAsync(3, (1, PlayerState.Lost, 5), (2, PlayerState.Won, null));
 
             // Act
             var stats = await _service.GetPlayerStatsAsync();
 
             // Assert
-            Assert.That(stats[0].Name, Is.EqualTo("Player device-2"));
+            Assert.That(stats[0].Name, Is.EqualTo("Player 2"));
             Assert.That(stats[0].Wins, Is.EqualTo(2));
             Assert.That(stats[0].GamesPlayed, Is.EqualTo(3));
             Assert.That(stats[0].WinRate, Is.EqualTo(66));
@@ -156,8 +166,8 @@ namespace Tests
         public async Task GetPlayerStats_CalculatesTimeAlive()
         {
             // Arrange
-            await SaveRoundAsync(1, ("device-1", PlayerState.Lost, 10));
-            await SaveRoundAsync(2, ("device-1", PlayerState.Lost, 20));
+            await SaveRoundAsync(1, (1, PlayerState.Lost, 10));
+            await SaveRoundAsync(2, (1, PlayerState.Lost, 20));
 
             // Act
             var stats = await _service.GetPlayerStatsAsync();
@@ -171,37 +181,37 @@ namespace Tests
         public async Task GetPlayerStats_FindsMostMetAndRival()
         {
             // Arrange
-            await SaveRoundAsync(1, ("device-1", PlayerState.Lost, 5), ("device-2", PlayerState.Won, null), ("device-3", PlayerState.Lost, 2));
-            await SaveRoundAsync(2, ("device-1", PlayerState.Lost, 5), ("device-3", PlayerState.Lost, 2));
-            await SaveRoundAsync(3, ("device-1", PlayerState.Lost, 5), ("device-3", PlayerState.Lost, 2));
+            await SaveRoundAsync(1, (1, PlayerState.Lost, 5), (2, PlayerState.Won, null), (3, PlayerState.Lost, 2));
+            await SaveRoundAsync(2, (1, PlayerState.Lost, 5), (3, PlayerState.Lost, 2));
+            await SaveRoundAsync(3, (1, PlayerState.Lost, 5), (3, PlayerState.Lost, 2));
 
             // Act
             var stats = await _service.GetPlayerStatsAsync();
 
             // Assert
-            var player = stats.First(s => s.PlayerId == "device-1");
-            Assert.That(player.MostMet, Is.EqualTo("Player device-3"));
-            Assert.That(player.Rival, Is.EqualTo("Player device-2"));
+            var player = stats.First(s => s.PlayerId == 1);
+            Assert.That(player.MostMet, Is.EqualTo("Player 3"));
+            Assert.That(player.Rival, Is.EqualTo("Player 2"));
         }
 
         [Test]
         public async Task GetPlayerStats_NeverBeaten_NoRival()
         {
             // Arrange
-            await SaveRoundAsync(1, ("device-1", PlayerState.Won, null), ("device-2", PlayerState.Lost, 5));
+            await SaveRoundAsync(1, (1, PlayerState.Won, null), (2, PlayerState.Lost, 5));
 
             // Act
             var stats = await _service.GetPlayerStatsAsync();
 
             // Assert
-            Assert.That(stats.First(s => s.PlayerId == "device-1").Rival, Is.Null);
+            Assert.That(stats.First(s => s.PlayerId == 1).Rival, Is.Null);
         }
 
         [Test]
         public async Task GetLatestRoundNumber_AfterTwoRounds_ReturnsTwo()
         {
             // Arrange
-            var players = new List<PlayerDto> { new PlayerDto("device-1", "Sneaky Potato", PlayerState.Won) };
+            var players = new List<PlayerDto> { new PlayerDto(1, "Sneaky Potato", "device-1", PlayerState.Won) };
             await _service.BulkInsertRoundResultAsync(players, 1, _startedAt, _startedAt.AddSeconds(30));
             await _service.BulkInsertRoundResultAsync(players, 2, _startedAt, _startedAt.AddSeconds(30));
 

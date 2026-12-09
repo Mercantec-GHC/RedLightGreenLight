@@ -8,9 +8,10 @@ namespace Tests
     // Mocked services, so the tests don't need a database
     public static class Mocks
     {
-        // Returns a new player with a generated name, like the real PlayerService does for a new Arduino
-        public static Mock<PlayerService> CreatePlayerService()
+        public static Mock<PlayerService> CreatePlayerService(List<Player>? savedPlayers = null)
         {
+            savedPlayers ??= new List<Player>();
+
             var playerService = new Mock<PlayerService>(new PlayerRepository(null!));
 
             playerService
@@ -20,7 +21,35 @@ namespace Tests
                     var name = NameGenerator.Generate(namesInUse);
                     var state = isGameStarted ? PlayerState.Spectating : PlayerState.Waiting;
 
-                    return new PlayerDto(id, name, state) { Rssi = GameManager.FarRssi };
+                    var player = new Player(savedPlayers.Select(p => p.Id).DefaultIfEmpty().Max() + 1, name, id, null);
+
+                    savedPlayers.Add(player);
+
+                    return new PlayerDto(player.Id, name, id, state, GameManager.FarRssi);
+                });
+
+            playerService
+                .Setup(s => s.GetPlayersAsync())
+                .ReturnsAsync(() => savedPlayers);
+
+            playerService
+                .Setup(s => s.SwapPlayerAsync(It.IsAny<string>(), It.IsAny<int>()))
+                .ReturnsAsync((string deviceId, int newPlayerId) => savedPlayers.FirstOrDefault(p => p.Id == newPlayerId));
+
+            playerService
+                .Setup(s => s.CreatePlayerAsync(It.IsAny<string>()))
+                .ReturnsAsync((string name) =>
+                {
+                    if (savedPlayers.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return null;
+                    }
+
+                    var player = new Player(savedPlayers.Select(p => p.Id).DefaultIfEmpty().Max() + 1, name);
+
+                    savedPlayers.Add(player);
+
+                    return player;
                 });
 
             return playerService;

@@ -66,7 +66,7 @@ namespace RedLightGreenLight.Services
 
             try
             {
-                if (players.Any(p => p.Id == id))
+                if (players.Any(p => p.DeviceId == id))
                 {
                     _logger.LogInformation($"Device {id} is already in the game.");
 
@@ -94,7 +94,7 @@ namespace RedLightGreenLight.Services
             }
         }
 
-        public async Task<bool> RenamePlayerAsync(string playerId, string name)
+        public async Task<bool> RenamePlayerAsync(int playerId, string name)
         {
             name = name.Trim();
 
@@ -109,7 +109,9 @@ namespace RedLightGreenLight.Services
 
             try
             {
-                var player = players.FirstOrDefault(p => p.Id == playerId);
+                var savedPlayers = await _playerService.GetPlayersAsync();
+
+                var player = savedPlayers.FirstOrDefault(p => p.Id == playerId);
 
                 if (player is null)
                 {
@@ -118,19 +120,76 @@ namespace RedLightGreenLight.Services
                     return false;
                 }
 
-                if (players.Any(p => p.Id != playerId && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                if (savedPlayers.Any(p => p.Id != playerId && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 {
                     _logger.LogWarning($"Player {playerId} cannot be renamed to {name} because the name is in use.");
 
                     return false;
                 }
 
-                // A plain Player, because the PlayerDto is not saved in the database
-                await _playerService.UpdatePlayerAsync(new Player(playerId, name));
-
                 player.Name = name;
 
+                await _playerService.UpdatePlayerAsync(player);
+
+                var playerInGame = players.FirstOrDefault(p => p.Id == playerId);
+
+                if (playerInGame is not null)
+                {
+                    playerInGame.Name = name;
+                }
+
                 _logger.LogInformation($"Player {playerId} was renamed to {name}.");
+
+                return true;
+            }
+            finally
+            {
+                _playersLock.Release();
+            }
+        }
+
+        public async Task<bool> SwapPlayerAsync(string deviceId, int playerId)
+        {
+            if (IsGameStarted())
+            {
+                _logger.LogWarning($"Device {deviceId} cannot swap player while the game is running.");
+
+                return false;
+            }
+
+            await _playersLock.WaitAsync();
+
+            try
+            {
+                var device = players.FirstOrDefault(p => p.DeviceId == deviceId);
+
+                if (device is null)
+                {
+                    _logger.LogWarning($"Device {deviceId} cannot swap player because it is not in the game.");
+
+                    return false;
+                }
+
+                if (players.Any(p => p.DeviceId != deviceId && p.Id == playerId))
+                {
+                    _logger.LogWarning($"Device {deviceId} cannot swap to player {playerId} because another device is using it.");
+
+                    return false;
+                }
+
+                var newPlayer = await _playerService.SwapPlayerAsync(deviceId, playerId);
+
+                if (newPlayer is null)
+                {
+                    _logger.LogWarning($"Device {deviceId} cannot swap to player {playerId} because the player was not found.");
+
+                    return false;
+                }
+
+                device.Id = newPlayer.Id;
+                device.Name = newPlayer.Name;
+
+                _logger.LogInformation($"Device {deviceId} is now playing as {newPlayer.Name}.");
 
                 return true;
             }
@@ -155,7 +214,7 @@ namespace RedLightGreenLight.Services
                     return;
                 }
 
-                var player = players.FirstOrDefault(p => p.Id == playerId);
+                var player = players.FirstOrDefault(p => p.DeviceId == playerId);
 
                 if (player is null)
                 {
@@ -211,7 +270,7 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            var player = Players.FirstOrDefault(p => p.Id == playerId);
+            var player = Players.FirstOrDefault(p => p.DeviceId == playerId);
 
             if (player is null)
             {
@@ -233,7 +292,7 @@ namespace RedLightGreenLight.Services
 
             try
             {
-                if (players.RemoveAll(p => p.Id == playerId) == 0)
+                if (players.RemoveAll(p => p.DeviceId == playerId) == 0)
                 {
                     _logger.LogWarning($"Cannot remove player {playerId} because they were not found.");
 
@@ -274,7 +333,7 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            var notReady = Players.Where(p => p.State != PlayerState.Ready).Select(p => p.Id).ToList();
+            var notReady = Players.Where(p => p.State != PlayerState.Ready).Select(p => p.DeviceId).ToList();
 
             if (notReady.Count > 0)
             {
@@ -354,14 +413,14 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            _logger.LogInformation($"Player {winner.Id} has won the game!");
+            _logger.LogInformation($"Player {winner.DeviceId} has won the game!");
 
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.PlayerWon, winner));
         }
 
         public async Task PlayerMovedAsync(string playerId, int? rssi = null)
         {
-            var player = Players.FirstOrDefault(p => p.Id == playerId);
+            var player = Players.FirstOrDefault(p => p.DeviceId == playerId);
 
             if (player is null)
             {
@@ -401,7 +460,7 @@ namespace RedLightGreenLight.Services
 
         public async Task EliminatePlayerAsync(string playerId)
         {
-            var player = Players.FirstOrDefault(p => p.Id == playerId);
+            var player = Players.FirstOrDefault(p => p.DeviceId == playerId);
 
             if (player?.State != PlayerState.Playing)
             {
@@ -427,14 +486,14 @@ namespace RedLightGreenLight.Services
         {
             if (!player.State.Equals(PlayerState.Playing))
             {
-                _logger.LogWarning($"Player {player.Id} cannot win because they are not playing (state: {player.State}).");
+                _logger.LogWarning($"Player {player.DeviceId} cannot win because they are not playing (state: {player.State}).");
 
                 return;
             }
 
             player.State = PlayerState.Won;
 
-            _logger.LogInformation($"Player {player.Id} reached the goal.");
+            _logger.LogInformation($"Player {player.DeviceId} reached the goal.");
 
             await EndGameAsync();
         }

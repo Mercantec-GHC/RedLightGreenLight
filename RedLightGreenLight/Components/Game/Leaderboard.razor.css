@@ -99,6 +99,16 @@
     display: block;
 }
 
+/* Invisible bridge over the gap, so the popover stays open when the mouse moves to it */
+.player-popover::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: -0.75rem;
+    width: 0.75rem;
+    height: 100%;
+}
+
 /* Small arrow pointing at the player, made from a rotated square with two borders */
 .player-popover::after {
     content: "";
@@ -197,5 +207,9 @@
             top: -6px;
             right: 1rem;
             transform: rotate(-45deg);
+        }
+
+        .player-popover::before {
+            display: none;
         }
 }

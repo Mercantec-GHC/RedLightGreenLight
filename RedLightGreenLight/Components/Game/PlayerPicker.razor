@@ -1,0 +1,234 @@
+@inject GameManager gameManager
+@inject PlayerService playerService
+
+<div class="popup-backdrop" @onclick="OnClose">
+    <div class="popup panel" role="dialog" aria-modal="true" aria-labelledby="player-picker-title" @onclick:stopPropagation>
+        <div class="popup-heading">
+            <h2 class="panel-title" id="player-picker-title">Choose player</h2>
+            <button class="btn-close btn-close-white" title="Close" @onclick="OnClose"></button>
+        </div>
+
+        <ul class="player-list picker-list">
+            @foreach (var player in savedPlayers)
+            {
+                bool isCurrent = player.Id == Device.Id;
+                bool isTaken = !isCurrent && takenPlayerIds.Contains(player.Id);
+
+                <li class="player picker-player @(isCurrent ? "current" : "") @(isTaken ? "taken" : "")"
+                    @onclick="() => SwapAsync(player, isCurrent || isTaken)">
+                    @if (editingPlayerId == player.Id)
+                    {
+                        <form class="rename-form" @onsubmit="() => SaveNameAsync(player)" @onclick:stopPropagation>
+                            <span class="picker-info">
+                                <input class="player-name name-input" maxlength="20" @bind="newName" @bind:event="oninput" @onkeydown="CancelOnEscape" autofocus />
+                                <span class="last-played">@GetLastPlayedText(player.LastPlayedAt)</span>
+                            </span>
+
+                            <button type="button" class="icon-button" title="Random name" @onclick="() => GenerateRandomName(player)"><Icon Name="dice" /></button>
+                            <button type="submit" class="icon-button save" title="Save"><Icon Name="check" /></button>
+                            <button type="button" class="icon-button" title="Cancel" @onclick="CancelEditing"><Icon Name="x" /></button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="picker-info">
+                            <span class="player-name">@player.Name</span>
+                            <span class="last-played">@GetLastPlayedText(player.LastPlayedAt)</span>
+                        </span>
+
+                        @if (!isTaken)
+                        {
+                            <button class="icon-button edit-name" title="Edit name" @onclick="() => StartEditing(player)" @onclick:stopPropagation><Icon Name="pencil" /></button>
+                        }
+                    }
+
+                    @if (isCurrent)
+                    {
+                        <span class="state state-current">Current</span>
+                    }
+
+                    @if (isTaken)
+                    {
+                        <span class="state state-taken">In use</span>
+                    }
+                </li>
+            }
+        </ul>
+
+        @if (isCreating)
+        {
+            <form class="rename-form create-form" @onsubmit="CreatePlayerAsync">
+                <input class="player-name name-input" maxlength="20" placeholder="Name" @bind="createName" @bind:event="oninput" @onkeydown="CancelOnEscape" autofocus />
+
+                <button type="submit" class="icon-button save" title="Create"><Icon Name="check" /></button>
+                <button type="button" class="icon-button" title="Cancel" @onclick="CancelEditing"><Icon Name="x" /></button>
+            </form>
+        }
+        else
+        {
+            <button class="btn btn-outline-light new-player" @onclick="StartCreating">New player</button>
+        }
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <p class="rename-error">@errorMessage</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public PlayerDto Device { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private List<Player> savedPlayers = new List<Player>();
+    private HashSet<int> takenPlayerIds = new HashSet<int>();
+    private int? editingPlayerId;
+    private string newName = string.Empty;
+    private bool isCreating;
+    private string createName = string.Empty;
+    private string errorMessage = string.Empty;
+
+    // Read once here, because gameManager.Players waits for the lock that swapping and renaming hold while the popup renders
+    protected override async Task OnInitializedAsync()
+    {
+        takenPlayerIds = gameManager.Players.Where(p => p.DeviceId != Device.DeviceId).Select(p => p.Id).ToHashSet();
+
+        savedPlayers = await playerService.GetPlayersAsync();
+    }
+
+    private async Task SwapAsync(Player player, bool isDisabled)
+    {
+        if (isDisabled || editingPlayerId is not null || isCreating)
+        {
+            return;
+        }
+
+        bool swapped = await gameManager.SwapPlayerAsync(Device.DeviceId!, player.Id);
+
+        if (!swapped)
+        {
+            errorMessage = "The player can't be changed while the game is running or if it is already in use.";
+
+            return;
+        }
+
+        await OnChanged.InvokeAsync();
+        await OnClose.InvokeAsync();
+    }
+
+    private void StartCreating()
+    {
+        CancelEditing();
+
+        isCreating = true;
+    }
+
+    private async Task CreatePlayerAsync()
+    {
+        var player = await playerService.CreatePlayerAsync(createName);
+
+        if (player is null)
+        {
+            errorMessage = "The name can't be empty or already in use.";
+
+            return;
+        }
+
+        savedPlayers.Insert(0, player);
+
+        CancelEditing();
+    }
+
+    private void StartEditing(Player player)
+    {
+        isCreating = false;
+
+        editingPlayerId = player.Id;
+
+        newName = player.Name;
+
+        errorMessage = string.Empty;
+    }
+
+    private void CancelEditing()
+    {
+        editingPlayerId = null;
+        isCreating = false;
+        createName = string.Empty;
+
+        errorMessage = string.Empty;
+    }
+
+    private void GenerateRandomName(Player player)
+    {
+        var namesInUse = savedPlayers.Where(p => p.Id != player.Id).Select(p => p.Name);
+
+        newName = NameGenerator.Generate(namesInUse);
+    }
+
+    private void CancelOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CancelEditing();
+        }
+    }
+
+    private async Task SaveNameAsync(Player player)
+    {
+        bool renamed = await gameManager.RenamePlayerAsync(player.Id, newName);
+
+        if (!renamed)
+        {
+            errorMessage = "The name can't be empty or already in use.";
+
+            return;
+        }
+
+        player.Name = newName.Trim();
+
+        CancelEditing();
+
+        await OnChanged.InvokeAsync();
+    }
+
+    private static string GetLastPlayedText(DateTimeOffset? lastPlayedAt)
+    {
+        if (lastPlayedAt is null)
+        {
+            return "Never played";
+        }
+
+        var timeAgo = DateTimeOffset.UtcNow - lastPlayedAt.Value;
+
+        if (timeAgo.TotalMinutes < 1)
+        {
+            return "Played just now";
+        }
+
+        if (timeAgo.TotalHours < 1)
+        {
+            return $"Played {(int)timeAgo.TotalMinutes} min ago";
+        }
+
+        if (timeAgo.TotalDays < 1)
+        {
+            return $"Played {(int)timeAgo.TotalHours} h ago";
+        }
+
+        if (timeAgo.TotalDays < 30)
+        {
+            int days = (int)timeAgo.TotalDays;
+
+            return days == 1 ? "Played yesterday" : $"Played {days} days ago";
+        }
+
+        return $"Played {lastPlayedAt.Value.LocalDateTime:d MMM yyyy}";
+    }
+}

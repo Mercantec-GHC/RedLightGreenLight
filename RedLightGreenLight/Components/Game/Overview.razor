@@ -28,9 +28,9 @@
             double dotX = startX + (GoalX - startX) * progress;
             double dotY = StartY + (GoalY - StartY) * progress;
 
-            <div class="dot state-@player.State.ToString().ToLower() @(player.Id == HighlightedPlayerId ? "highlight" : "")" style="left: @Invariant(dotX)%; top: @Invariant(dotY)%"></div>
+            <div class="dot state-@player.State.ToString().ToLower() @(player.DeviceId == HighlightedPlayerId ? "highlight" : "")" style="left: @Invariant(dotX)%; top: @Invariant(dotY)%"></div>
 
-            <div class="name-box @(player.Id == HighlightedPlayerId ? "highlight" : "")" style="left: @Invariant(startX)%; top: @Invariant(StartY)%" title="@player.Name">@player.Name</div>
+            <div class="name-box @(player.DeviceId == HighlightedPlayerId ? "highlight" : "")" style="left: @Invariant(startX)%; top: @Invariant(StartY)%" title="@player.Name">@player.Name</div>
         }
 
         @if (!Racers.Any())

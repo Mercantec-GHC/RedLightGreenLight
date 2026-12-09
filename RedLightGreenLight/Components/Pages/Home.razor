@@ -24,17 +24,23 @@
         <div class="side">
             <GameSettings Locked="gameManager.IsGameStarted()" OnChanged="StateHasChanged" />
 
-            <PlayerList Players="gameManager.Players" MaxPlayers="gameManager.Settings.MaxPlayers" @bind-HoveredPlayerId="hoveredPlayerId" OnChanged="StateHasChanged" />
+            <PlayerList Players="gameManager.Players" MaxPlayers="gameManager.Settings.MaxPlayers" @bind-HoveredPlayerId="hoveredPlayerId" OnChanged="OnPlayersChangedAsync" />
         </div>
 
         <Overview Players="gameManager.Players" HighlightedPlayerId="@hoveredPlayerId" />
 
-        <Leaderboard State="gameManager.State" />
+        <Leaderboard @ref="leaderboard" State="gameManager.State" />
     </div>
 </div>
 
 @code {
     private string? hoveredPlayerId;
+    private Leaderboard leaderboard = null!;
+
+    private async Task OnPlayersChangedAsync()
+    {
+        await leaderboard.ReloadAsync();
+    }
 
     private string GetStateText()
     {

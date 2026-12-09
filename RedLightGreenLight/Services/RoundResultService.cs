@@ -71,7 +71,7 @@ namespace RedLightGreenLight.Services
                     return new PlayerStats
                     {
                         PlayerId = results.Key,
-                        Name = results.First().Player?.Name ?? results.Key,
+                        Name = results.First().Player?.Name ?? results.Key.ToString(),
                         GamesPlayed = results.Count(),
                         Wins = results.Count(r => r.IsWinner),
                         LongestTimeAlive = results.Max(r => r.TimeAlive),
@@ -90,7 +90,7 @@ namespace RedLightGreenLight.Services
             return results
                 .GroupBy(r => r.PlayerId)
                 .OrderByDescending(group => group.Count())
-                .Select(group => group.First().Player?.Name ?? group.Key)
+                .Select(group => group.First().Player?.Name ?? group.Key.ToString())
                 .FirstOrDefault();
         }
     }

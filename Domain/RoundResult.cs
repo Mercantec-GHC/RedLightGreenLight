@@ -5,7 +5,7 @@
         public int Id { get; set; }
         public int RoundNumber { get; set; }
         
-        public string PlayerId { get; set; }
+        public int PlayerId { get; set; }
         public Player Player { get; set; }
 
         public int TimeAlive { get; set; }

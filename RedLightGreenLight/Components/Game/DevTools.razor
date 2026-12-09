@@ -116,7 +116,7 @@
             return;
         }
 
-        await gameManager.PlayerMovedAsync(player.Id, value);
+        await gameManager.PlayerMovedAsync(player.DeviceId!, value);
 
         if (player.State == PlayerState.Won)
         {
@@ -137,28 +137,28 @@
 
     private async Task RemovePlayerAsync(PlayerDto player)
     {
-        await gameManager.RemovePlayerAsync(player.Id);
+        await gameManager.RemovePlayerAsync(player.DeviceId!);
 
         await ChangedAsync($"{player.Name} removed.");
     }
 
     private async Task MarkPlayerAsReadyAsync(PlayerDto player)
     {
-        await gameManager.MarkPlayerAsReadyAsync(player.Id);
+        await gameManager.MarkPlayerAsReadyAsync(player.DeviceId!);
 
         await ChangedAsync($"{player.Name} is ready.");
     }
 
     private async Task MarkPlayerAsWaitingAsync(PlayerDto player)
     {
-        await gameManager.MarkPlayerAsWaitingAsync(player.Id);
+        await gameManager.MarkPlayerAsWaitingAsync(player.DeviceId!);
 
         await ChangedAsync($"{player.Name} is waiting.");
     }
 
     private async Task EliminatePlayerAsync(PlayerDto player)
     {
-        await gameManager.EliminatePlayerAsync(player.Id);
+        await gameManager.EliminatePlayerAsync(player.DeviceId!);
 
         await ChangedAsync($"{player.Name} was eliminated.");
     }
@@ -174,7 +174,7 @@
     {
         ResetPositions();
 
-        await Task.WhenAll(gameManager.Players.Select(p => gameManager.MarkPlayerAsReadyAsync(p.Id)));
+        await Task.WhenAll(gameManager.Players.Select(p => gameManager.MarkPlayerAsReadyAsync(p.DeviceId!)));
 
         await ChangedAsync("Game force started.");
     }
@@ -185,7 +185,7 @@
 
         gameManager.State = GameState.Waiting;
 
-        await Task.WhenAll(gameManager.Players.Select(p => gameManager.MarkPlayerAsWaitingAsync(p.Id)));
+        await Task.WhenAll(gameManager.Players.Select(p => gameManager.MarkPlayerAsWaitingAsync(p.DeviceId!)));
 
         await ChangedAsync("Game force stopped.");
     }

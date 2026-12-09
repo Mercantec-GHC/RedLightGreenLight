@@ -1,23 +1,23 @@
 .field {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    font-size: 0.9rem;
+    gap: 0.3rem;
+    font-size: 0.8rem;
     color: var(--rl-muted);
 }
 
     .field + .field {
-        margin-top: 0.9rem;
+        margin-top: 0.7rem;
     }
 
     .field input,
     .field select {
-        padding: 0.55rem 0.75rem;
+        padding: 0.4rem 0.6rem;
         border: 1px solid var(--rl-border);
         border-radius: 4px;
         background: var(--rl-input);
         color: var(--rl-text);
-        font-size: 1rem;
+        font-size: 0.9rem;
     }
 
         .field input:focus,
@@ -37,6 +37,7 @@
     font-size: 0.85rem;
     color: var(--rl-yellow);
 }
+
 .field-row {
     display: flex;
     gap: 0.5rem;
@@ -51,7 +52,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 2.6rem;
+    width: 2.2rem;
     padding: 0;
     border: 1px solid var(--rl-border);
     border-radius: 4px;

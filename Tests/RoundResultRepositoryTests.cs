@@ -12,13 +12,19 @@ namespace Tests
 
         // Every test gets its own empty in-memory database instead of PostgreSQL
         [SetUp]
-        public void SetUp()
+        public async Task SetUp()
         {
             var options = new DbContextOptionsBuilder<AppDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString())
                 .Options;
 
-            _repository = new RoundResultRepository(new PooledDbContextFactory<AppDbContext>(options));
+            var factory = new PooledDbContextFactory<AppDbContext>(options);
+
+            _repository = new RoundResultRepository(factory);
+
+            var playerRepository = new PlayerRepository(factory);
+            await playerRepository.InsertPlayerAsync(new Player("device-1", "Sneaky Potato"));
+            await playerRepository.InsertPlayerAsync(new Player("device-2", "Wobbly Penguin"));
         }
 
         private static RoundResult CreateResult(int roundNumber, string playerId, int timeAlive = 10)
@@ -149,6 +155,19 @@ namespace Tests
             // Assert
             var saved = await _repository.GetRoundResultsAsync();
             Assert.That(saved.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task GetRoundResults_IncludesThePlayerName()
+        {
+            // Arrange
+            await _repository.BulkInsertRoundResultAsync(new List<RoundResult> { CreateResult(1, "device-1") });
+
+            // Act
+            var saved = await _repository.GetRoundResultsAsync();
+
+            // Assert
+            Assert.That(saved[0].Player.Name, Is.EqualTo("Sneaky Potato"));
         }
     }
 }

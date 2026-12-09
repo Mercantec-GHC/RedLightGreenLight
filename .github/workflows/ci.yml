@@ -53,6 +53,8 @@ jobs:
 
       # No MQTT broker is needed, the app keeps retrying the connection in the background
       - name: Start container
+        env:
+          - RLGL_CONNECTIONSTRING: ${{ secrets.RLGL_CONNECTIONSTRING }} 
         run: docker run -d --name rlgl-webapp -p 8080:8080 -e Mqtt__Host=localhost rlgl-webapp
 
       - name: Check that the web app responds

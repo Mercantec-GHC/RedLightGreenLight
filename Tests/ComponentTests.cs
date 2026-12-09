@@ -2,6 +2,7 @@ using Bunit;
 using Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using RedLightGreenLight.Components.Game;
 using RedLightGreenLight.Services;
 
@@ -237,6 +238,25 @@ namespace Tests
 
             // Assert
             Assert.That(overview.Find(".winner-banner").TextContent, Does.Contain("Sneaky Potato wins!"));
+        }
+
+        [Test]
+        public void Leaderboard_ShowsPlayersAndTheirStatsInThePopover()
+        {
+            // Arrange
+            var roundResultService = Mocks.CreateRoundResultService();
+            roundResultService.Setup(s => s.GetPlayerStatsAsync()).ReturnsAsync(new List<PlayerStats>
+            {
+                new PlayerStats { PlayerId = "device-1", Name = "Sneaky Potato", Wins = 3, Rival = "Wobbly Penguin" }
+            });
+            _context.Services.AddSingleton(roundResultService.Object);
+
+            // Act
+            var leaderboard = _context.Render<Leaderboard>();
+
+            // Assert
+            Assert.That(leaderboard.Find(".leaderboard-list .player-name").TextContent, Is.EqualTo("Sneaky Potato"));
+            Assert.That(leaderboard.Find(".player-popover").TextContent, Does.Contain("Wobbly Penguin"));
         }
     }
 }

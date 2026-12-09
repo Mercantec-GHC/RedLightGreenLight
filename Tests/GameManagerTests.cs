@@ -359,6 +359,24 @@ namespace Tests
         }
 
         [Test]
+        public async Task EliminatePlayer_LastPlayerLoses_SavesRoundResultsWithoutAWinner()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+
+            // Act
+            await _gameManager.EliminatePlayerAsync("device-1");
+
+            // Assert
+            _roundResultService.Verify(s => s.BulkInsertRoundResultAsync(
+                It.Is<List<PlayerDto>>(players => players.All(p => p.State != PlayerState.Won)),
+                It.IsAny<int>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<DateTimeOffset>()), Times.Once);
+        }
+
+        [Test]
         public async Task PlayerMoved_PlayerReachesTheGoal_PlayerWins()
         {
             // Arrange

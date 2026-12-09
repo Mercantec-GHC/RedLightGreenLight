@@ -2,8 +2,6 @@
 
 .arena {
     height: calc(100vh - 4rem);
-    max-width: 1400px;
-    margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
@@ -36,13 +34,12 @@
     color: var(--rl-muted);
 }
 
-/* Settings and players on the left, overview fills the rest */
 
 .grid {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(260px, 340px) 1fr;
+    grid-template-columns: minmax(240px, 300px) 1fr minmax(240px, 300px);
     gap: 1.25rem;
 }
 

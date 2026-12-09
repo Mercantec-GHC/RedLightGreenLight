@@ -332,7 +332,18 @@ namespace RedLightGreenLight.Services
 
             State = GameState.Finished;
 
-            var winner = Players.FirstOrDefault(p => p.State == PlayerState.Won);
+            var players = Players.ToList();
+
+            var winner = players.FirstOrDefault(p => p.State == PlayerState.Won);
+
+            if (winner is not null)
+            {
+                players.Where(p => p != winner).ToList().ForEach(p => p.State = PlayerState.Lost);
+            }
+
+            EndedAtUtc = DateTimeOffset.UtcNow;
+
+            await _roundResultService.BulkInsertRoundResultAsync(players, CurrentRoundNumber, StartedAtUtc, EndedAtUtc);
 
             if (winner is null)
             {
@@ -342,12 +353,6 @@ namespace RedLightGreenLight.Services
 
                 return;
             }
-
-            Players.Where(p => p != winner).ToList().ForEach(p => p.State = PlayerState.Lost);
-
-            EndedAtUtc = DateTimeOffset.UtcNow;
-
-            await _roundResultService.BulkInsertRoundResultAsync(Players.ToList(), CurrentRoundNumber, StartedAtUtc, EndedAtUtc);
 
             _logger.LogInformation($"Player {winner.Id} has won the game!");
 

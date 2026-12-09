@@ -1,0 +1,74 @@
+@inject RoundResultService roundResultService
+
+<section class="panel leaderboard">
+    <div class="panel-heading">
+        <h2 class="panel-title"><Icon Name="trophy" /> Leaderboard</h2>
+        <span class="wins-heading">Wins</span>
+    </div>
+
+    @if (!stats.Any())
+    {
+        <p class="empty">No rounds played yet.</p>
+    }
+
+    <ol class="leaderboard-list">
+        @foreach (var player in stats.Take(10))
+        {
+            <li>
+                <span class="player-name">@player.Name</span>
+                <span class="wins" title="Wins">@player.Wins</span>
+
+                <div class="player-popover">
+                    <div class="popover-heading">
+                        <strong>@player.Name</strong>
+                        <span class="place">#@(stats.IndexOf(player) + 1)</span>
+                    </div>
+
+                    <div class="highlights">
+                        <div><strong>@player.Wins</strong>Wins</div>
+                        <div><strong>@player.GamesPlayed</strong>Games</div>
+                        <div><strong>@player.WinRate%</strong>Win rate</div>
+                    </div>
+
+                    <dl>
+                        <dt>Longest alive</dt>
+                        <dd>@player.LongestTimeAlive s</dd>
+                        <dt>Average alive</dt>
+                        <dd>@player.AverageTimeAlive s</dd>
+                        <dt>Played most with</dt>
+                        <dd>@(player.MostMet ?? "-")</dd>
+                        <dt>Rival</dt>
+                        <dd>@(player.Rival ?? "-")</dd>
+                    </dl>
+                </div>
+            </li>
+        }
+    </ol>
+</section>
+
+@code {
+    [Parameter]
+    public GameState State { get; set; }
+
+    private List<PlayerStats> stats = new List<PlayerStats>();
+    private GameState previousState;
+
+    protected override async Task OnInitializedAsync()
+    {
+        previousState = State;
+
+        stats = await roundResultService.GetPlayerStatsAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        bool roundJustFinished = State == GameState.Finished && previousState != GameState.Finished;
+
+        previousState = State;
+
+        if (roundJustFinished)
+        {
+            stats = await roundResultService.GetPlayerStatsAsync();
+        }
+    }
+}

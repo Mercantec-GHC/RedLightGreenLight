@@ -11,7 +11,9 @@ namespace RedLightGreenLight.Services.Repositories
 
         public Task<List<RoundResult>> GetRoundResultsAsync()
         {
-            return UseContextAsync(context => context.RoundResults.ToListAsync());
+            return UseContextAsync(context => context.RoundResults
+                .Include(r => r.Player)
+                .ToListAsync());
         }
 
         public Task<List<RoundResult>> GetRoundResultsByRoundNumberAsync(int roundNumber)

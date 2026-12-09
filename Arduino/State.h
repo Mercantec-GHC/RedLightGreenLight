@@ -90,7 +90,7 @@ inline void onPlayerWon(JsonVariant data) {
 
   // The server sends the winning Player object, but a plain name is accepted too
   const char *winnerName = data.is<JsonObject>() ? (data["name"] | "Unknown") : (data | "Unknown");
-  const char *winnerId = data.is<JsonObject>() ? (data["id"] | "") : "";
+  const char *winnerId = data.is<JsonObject>() ? (data["deviceId"] | "") : "";
 
   bool isMe = deviceId == winnerId;
 

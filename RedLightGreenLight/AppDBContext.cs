@@ -11,15 +11,6 @@ namespace RedLightGreenLight
 
         public DbSet<Player> Players => Set<Player>();
         public DbSet<RoundResult> RoundResults => Set<RoundResult>();
-
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
-
-            modelBuilder.Entity<Player>()
-                .HasIndex(p => p.Id)
-                .IsUnique();
-        }
     }
 }
 

@@ -225,6 +225,7 @@ namespace RedLightGreenLight.Services
                     break;
 
                 case GameEvent.PlayerMoved:
+                    // Note: This could be removed
                     // Movement from the accelerometer, which has no signal strength
                     await _gameManager.PlayerMovedAsync(deviceId);
 

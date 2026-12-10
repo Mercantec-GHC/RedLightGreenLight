@@ -395,6 +395,8 @@ namespace RedLightGreenLight.Services
 
             var winner = players.FirstOrDefault(p => p.State == PlayerState.Won);
 
+            // note potential bug with marking players as lost
+
             if (winner is not null)
             {
                 players.Where(p => p != winner).ToList().ForEach(p => p.State = PlayerState.Lost);

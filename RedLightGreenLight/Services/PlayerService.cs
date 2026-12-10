@@ -54,11 +54,6 @@ namespace RedLightGreenLight.Services
             return await _playerRepository.GetPlayersAsync();
         }
 
-        public virtual async Task<Player?> GetPlayerByIdAsync(int id)
-        {
-            return await _playerRepository.GetPlayerByIdAsync(id);
-        }
-
         public virtual async Task UpdatePlayerAsync(Player player)
         {
             await _playerRepository.UpdatePlayerAsync(player);

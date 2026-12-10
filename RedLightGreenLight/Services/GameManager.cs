@@ -12,6 +12,9 @@ namespace RedLightGreenLight.Services
         // Works like lock(players), but allows await inside it
         private readonly SemaphoreSlim _playersLock = new(1, 1);
 
+        // Stops a light change from overwriting Finished when the game ends at the same time
+        private readonly object _stateLock = new();
+
         public IReadOnlyList<PlayerDto> Players
         {
             get
@@ -58,7 +61,7 @@ namespace RedLightGreenLight.Services
 
         #region Player Management
 
-        public async Task AddPlayer(string id)
+        public async Task<bool> AddPlayer(string id)
         {
             _logger.LogInformation($"Player {id} is trying to join the game.");
 
@@ -70,14 +73,14 @@ namespace RedLightGreenLight.Services
                 {
                     _logger.LogInformation($"Device {id} is already in the game.");
 
-                    return;
+                    return false;
                 }
 
                 if (players.Count >= Settings.MaxPlayers)
                 {
                     _logger.LogWarning($"Player {id} cannot join because the maximum of {Settings.MaxPlayers} players is reached.");
 
-                    return;
+                    return false;
                 }
 
                 var player = await _playerService.PreparePlayerAsync(id, players.Select(p => p.Name), IsGameStarted());
@@ -87,6 +90,8 @@ namespace RedLightGreenLight.Services
                 await _webSocketService.SendToDeviceByIdAsync(id, new WebSocketEvent(GameEvent.PlayerJoined, new { player.Name, player.State }));
 
                 _logger.LogInformation($"Player {id} joined the game. Players: {players.Count}/{Settings.MaxPlayers}.");
+
+                return true;
             }
             finally
             {
@@ -136,6 +141,8 @@ namespace RedLightGreenLight.Services
                 if (playerInGame is not null)
                 {
                     playerInGame.Name = name;
+
+                    await _webSocketService.SendToDeviceByIdAsync(playerInGame.DeviceId!, new WebSocketEvent(GameEvent.PlayerJoined, new { playerInGame.Name, playerInGame.State }));
                 }
 
                 _logger.LogInformation($"Player {playerId} was renamed to {name}.");
@@ -189,6 +196,8 @@ namespace RedLightGreenLight.Services
                 device.Id = newPlayer.Id;
                 device.Name = newPlayer.Name;
 
+                await _webSocketService.SendToDeviceByIdAsync(deviceId, new WebSocketEvent(GameEvent.PlayerJoined, new { device.Name, device.State }));
+
                 _logger.LogInformation($"Device {deviceId} is now playing as {newPlayer.Name}.");
 
                 return true;
@@ -201,8 +210,6 @@ namespace RedLightGreenLight.Services
 
         public async Task MarkPlayerAsReadyAsync(string playerId)
         {
-            bool allReady;
-
             await _playersLock.WaitAsync();
 
             try
@@ -240,8 +247,6 @@ namespace RedLightGreenLight.Services
 
                 int readyCount = players.Count(p => p.State == PlayerState.Ready);
 
-                allReady = readyCount == players.Count;
-
                 _logger.LogInformation($"Player {playerId} is ready. Ready players: {readyCount}/{players.Count}.");
             }
             finally
@@ -251,35 +256,37 @@ namespace RedLightGreenLight.Services
 
             await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerReady, playerId));
 
-            if (!allReady)
-            {
-                return;
-            }
-
-            _logger.LogInformation("All players are ready. Starting the game...");
-
-            await StartGameAsync();
+            await StartGameIfAllReadyAsync();
         }
 
         public async Task MarkPlayerAsWaitingAsync(string playerId)
         {
-            if (IsGameStarted())
+            await _playersLock.WaitAsync();
+
+            try
             {
-                _logger.LogWarning($"Cannot mark player {playerId} as waiting because the game is running.");
+                if (IsGameStarted())
+                {
+                    _logger.LogWarning($"Cannot mark player {playerId} as waiting because the game is running.");
 
-                return;
+                    return;
+                }
+
+                var player = players.FirstOrDefault(p => p.DeviceId == playerId);
+
+                if (player is null)
+                {
+                    _logger.LogWarning($"Cannot mark player {playerId} as waiting because they were not found.");
+
+                    return;
+                }
+
+                player.State = PlayerState.Waiting;
             }
-
-            var player = Players.FirstOrDefault(p => p.DeviceId == playerId);
-
-            if (player is null)
+            finally
             {
-                _logger.LogWarning($"Cannot mark player {playerId} as waiting because they were not found.");
-
-                return;
+                _playersLock.Release();
             }
-
-            player.State = PlayerState.Waiting;
 
             _logger.LogInformation($"Player {playerId} is no longer ready.");
 
@@ -346,6 +353,7 @@ namespace RedLightGreenLight.Services
             {
                 p.State = PlayerState.Playing;
                 p.Rssi = FarRssi;
+                p.EliminatedAtUtc = null;
             }
 
             State = GameState.GreenLight;
@@ -365,11 +373,6 @@ namespace RedLightGreenLight.Services
 
         public async Task ChangeLightAsync(GameState light)
         {
-            if (!IsGameStarted())
-            {
-                return;
-            }
-
             GameEvent lightEvent = light switch
             {
                 GameState.GreenLight => GameEvent.GreenLight,
@@ -378,7 +381,15 @@ namespace RedLightGreenLight.Services
                 _ => throw new ArgumentException($"{light} is not a light.", nameof(light))
             };
 
-            State = light;
+            lock (_stateLock)
+            {
+                if (!IsGameStarted())
+                {
+                    return;
+                }
+
+                State = light;
+            }
 
             _logger.LogInformation($"Light changed to {light}.");
 
@@ -389,18 +400,16 @@ namespace RedLightGreenLight.Services
         {
             _logger.LogInformation($"Ending the game (previous state: {State}).");
 
-            State = GameState.Finished;
+            lock (_stateLock)
+            {
+                State = GameState.Finished;
+            }
 
-            var players = Players.ToList();
+            var players = Players.Where(p => p.State != PlayerState.Spectating).ToList();
 
             var winner = players.FirstOrDefault(p => p.State == PlayerState.Won);
 
-            // note potential bug with marking players as lost
-
-            if (winner is not null)
-            {
-                players.Where(p => p != winner).ToList().ForEach(p => p.State = PlayerState.Lost);
-            }
+            players.Where(p => p.State == PlayerState.Playing).ToList().ForEach(p => p.State = PlayerState.Lost);
 
             EndedAtUtc = DateTimeOffset.UtcNow;
 
@@ -420,7 +429,7 @@ namespace RedLightGreenLight.Services
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.PlayerWon, winner));
         }
 
-        public async Task PlayerMovedAsync(string playerId, int? rssi = null)
+        public async Task PlayerMovedAsync(string playerId, int rssi)
         {
             var player = Players.FirstOrDefault(p => p.DeviceId == playerId);
 
@@ -431,33 +440,19 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            if (rssi is int value)
-            {
-                if (player.State != PlayerState.Playing)
-                {
-                    return;
-                }
-
-                player.Rssi = value;
-
-                await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerMoved, playerId));
-
-                if (value <= GoalRssi)
-                {
-                    await PlayerWon(player);
-                }
-
-                return;
-            }
-
             if (player.State != PlayerState.Playing)
             {
-                _logger.LogWarning($"Movement from player {playerId} ignored because they are not playing.");
-
                 return;
             }
 
-            _logger.LogInformation($"Player {playerId} moved during {State}.");
+            player.Rssi = rssi;
+
+            await _webSocketService.SendToWebAppAsync(new WebSocketEvent(GameEvent.PlayerMoved, playerId));
+
+            if (rssi <= GoalRssi)
+            {
+                await PlayerWon(player);
+            }
         }
 
         public async Task EliminatePlayerAsync(string playerId)

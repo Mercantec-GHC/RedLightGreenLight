@@ -152,7 +152,10 @@ namespace RedLightGreenLight.Services
             switch (status)
             {
                 case "online":
-                    await _gameManager.AddPlayer(deviceId);
+                    if (!await _gameManager.AddPlayer(deviceId))
+                    {
+                        break;
+                    }
 
                     _logger.LogInformation($"Device {deviceId} connected.");
 
@@ -198,15 +201,11 @@ namespace RedLightGreenLight.Services
                 return;
             }
 
-            // Signal strength arrives many times a second, so it is handled without logging
-            if (webSocketEvent.Event == GameEvent.PlayerMoved && webSocketEvent.Data is JsonElement { ValueKind: JsonValueKind.Number } data && data.TryGetInt32(out int rssi))
+            // Signal strength arrives many times a second, so it isn't logged
+            if (webSocketEvent.Event != GameEvent.PlayerMoved)
             {
-                await _gameManager.PlayerMovedAsync(deviceId, rssi);
-
-                return;
+                _logger.LogInformation($"Device {deviceId} sent {webSocketEvent.Event} with payload: {payload}");
             }
-
-            _logger.LogInformation($"Device {deviceId} sent {webSocketEvent.Event} with payload: {payload}");
 
             switch (webSocketEvent.Event)
             {
@@ -225,11 +224,10 @@ namespace RedLightGreenLight.Services
                     break;
 
                 case GameEvent.PlayerMoved:
-                    // Note: This could be removed
-                    // Movement from the accelerometer, which has no signal strength
-                    await _gameManager.PlayerMovedAsync(deviceId);
-
-                    _logger.LogInformation($"Device {deviceId} moved at {webSocketEvent.Date:O}");
+                    if (int.TryParse(webSocketEvent.Data?.ToString(), out int rssi))
+                    {
+                        await _gameManager.PlayerMovedAsync(deviceId, rssi);
+                    }
 
                     break;
 

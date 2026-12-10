@@ -21,6 +21,8 @@ namespace RedLightGreenLight.Services
                 {
                     if (!_gameManager.IsGameStarted())
                     {
+                        await Task.Delay(100, stoppingToken);
+
                         continue;
                     }
 
@@ -28,7 +30,9 @@ namespace RedLightGreenLight.Services
 
                     while (_gameManager.IsGameStarted())
                     {
-                        await ShowLightAsync(GameState.GreenLight, GetGreenLightDuration(), stoppingToken);
+                        var duration = _gameManager.Settings.CurrentDuration;
+
+                        await ShowLightAsync(GameState.GreenLight, RandomSeconds(duration.MinGreenLight, duration.MaxGreenLight), stoppingToken);
 
                         if (_gameManager.Settings.Difficulty != GameDifficulty.Hard)
                         {
@@ -41,7 +45,7 @@ namespace RedLightGreenLight.Services
                             await ShowLightAsync(GameState.YellowLight, yellowLightDuration, stoppingToken);
                         }
 
-                        await ShowLightAsync(GameState.RedLight, GetRedLightDuration(), stoppingToken);
+                        await ShowLightAsync(GameState.RedLight, RandomSeconds(duration.MinRedLight, duration.MaxRedLight), stoppingToken);
                     }
 
                     _logger.LogInformation("Game handler stopped running the game.");
@@ -67,20 +71,6 @@ namespace RedLightGreenLight.Services
             {
                 await Task.Delay(100, stoppingToken);
             }
-        }
-
-        private TimeSpan GetGreenLightDuration()
-        {
-            var duration = _gameManager.Settings.CurrentDuration;
-
-            return RandomSeconds(duration.MinGreenLight, duration.MaxGreenLight);
-        }
-
-        private TimeSpan GetRedLightDuration()
-        {
-            var duration = _gameManager.Settings.CurrentDuration;
-
-            return RandomSeconds(duration.MinRedLight, duration.MaxRedLight);
         }
 
         private static TimeSpan RandomSeconds(double min, double max)

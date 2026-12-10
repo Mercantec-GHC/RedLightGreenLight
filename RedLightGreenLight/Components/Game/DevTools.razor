@@ -183,7 +183,10 @@
     {
         ResetPositions();
 
-        gameManager.State = GameState.Waiting;
+        if (gameManager.IsGameStarted())
+        {
+            await gameManager.EndGameAsync();
+        }
 
         await Task.WhenAll(gameManager.Players.Select(p => gameManager.MarkPlayerAsWaitingAsync(p.DeviceId!)));
 

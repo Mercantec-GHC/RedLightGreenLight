@@ -230,6 +230,20 @@ namespace Tests
         }
 
         [Test]
+        public async Task RenamePlayer_PlayerIsInTheGame_DeviceGetsTheNewName()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _webSocketService.SentEvents.Clear();
+
+            // Act
+            await _gameManager.RenamePlayerAsync(1, "Speedy Snail");
+
+            // Assert
+            Assert.That(_webSocketService.SentEvents, Does.Contain(GameEvent.PlayerJoined));
+        }
+
+        [Test]
         public async Task RenamePlayer_NewName_IsSavedByThePlayerService()
         {
             // Arrange
@@ -340,6 +354,42 @@ namespace Tests
             Assert.That(_gameManager.Players[0].DeviceId, Is.EqualTo("device-1"));
             Assert.That(_gameManager.Players[0].Id, Is.EqualTo(10));
             Assert.That(_gameManager.Players[0].Name, Is.EqualTo("Sneaky Potato"));
+        }
+
+        [Test]
+        public async Task SwapPlayer_FreePlayer_DeviceGetsTheNewName()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            _savedPlayers.Add(new Player(10, "Sneaky Potato"));
+            _webSocketService.SentEvents.Clear();
+
+            // Act
+            await _gameManager.SwapPlayerAsync("device-1", 10);
+
+            // Assert
+            Assert.That(_webSocketService.SentEvents, Does.Contain(GameEvent.PlayerJoined));
+        }
+
+        [Test]
+        public async Task StartGame_PlayerWasEliminatedLastRound_EliminationIsCleared()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-2");
+            await _gameManager.EliminatePlayerAsync("device-1");
+            await _gameManager.EndGameAsync();
+
+            // Act
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-2");
+
+            // Assert
+            var player = _gameManager.Players.First(p => p.DeviceId == "device-1");
+            Assert.That(player.State, Is.EqualTo(PlayerState.Playing));
+            Assert.That(player.EliminatedAtUtc, Is.Null);
         }
 
         [Test]
@@ -489,6 +539,43 @@ namespace Tests
             // Assert
             _roundResultService.Verify(s => s.BulkInsertRoundResultAsync(
                 It.Is<List<PlayerDto>>(players => players.Count == 2),
+                It.IsAny<int>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<DateTimeOffset>()), Times.Once);
+        }
+
+        [Test]
+        public async Task EndGame_NoWinner_PlayingPlayersLose()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.AddPlayer("device-2");
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-2");
+
+            // Act
+            await _gameManager.EndGameAsync();
+
+            // Assert
+            Assert.That(_gameManager.Players.All(p => p.State == PlayerState.Lost), Is.True);
+        }
+
+        [Test]
+        public async Task EndGame_PlayerIsSpectating_NoRoundResultForSpectator()
+        {
+            // Arrange
+            await _gameManager.AddPlayer("device-1");
+            await _gameManager.MarkPlayerAsReadyAsync("device-1");
+            await _gameManager.AddPlayer("device-2");
+
+            // Act
+            await _gameManager.PlayerMovedAsync("device-1", GameManager.GoalRssi);
+
+            // Assert
+            var spectator = _gameManager.Players.First(p => p.DeviceId == "device-2");
+            Assert.That(spectator.State, Is.EqualTo(PlayerState.Spectating));
+            _roundResultService.Verify(s => s.BulkInsertRoundResultAsync(
+                It.Is<List<PlayerDto>>(players => players.Count == 1 && players[0].DeviceId == "device-1"),
                 It.IsAny<int>(),
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<DateTimeOffset>()), Times.Once);

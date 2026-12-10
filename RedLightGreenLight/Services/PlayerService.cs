@@ -1,8 +1,6 @@
 
 using Domain;
-using Microsoft.EntityFrameworkCore;
 using RedLightGreenLight.Services.Repositories;
-using System.Xml.Linq;
 
 namespace RedLightGreenLight.Services
 {

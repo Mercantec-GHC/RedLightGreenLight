@@ -54,6 +54,26 @@ namespace Tests
         }
 
         [Test]
+        public async Task HandleMessage_GameIsFull_WebAppIsNotTold()
+        {
+            // Arrange
+            _gameManager.Settings.MaxPlayers = 1;
+            await _listener.HandleMessage("rlgl-arduino/device-1/status", "online");
+            var webAppEvents = new List<GameEvent>();
+            _webSocketService.OnSignalR += e =>
+            {
+                webAppEvents.Add(e.Event);
+                return Task.CompletedTask;
+            };
+
+            // Act
+            await _listener.HandleMessage("rlgl-arduino/device-2/status", "online");
+
+            // Assert
+            Assert.That(webAppEvents, Does.Not.Contain(GameEvent.PlayerJoined));
+        }
+
+        [Test]
         public async Task HandleMessage_StatusWithSpaces_StillWorks()
         {
             // Act

@@ -25,18 +25,30 @@
     <div class="d-flex flex-wrap gap-2 mb-3">
         <input class="form-control form-control-sm" style="flex: 1 1 16rem;" placeholder="Search messages..." @bind="search" @bind:event="oninput" />
 
-        <select class="form-select form-select-sm" style="flex: 0 1 14rem;" @bind="service">
-            <option value="">All services</option>
+        <div class="position-relative" style="flex: 0 1 14rem;">
+            <button class="form-select form-select-sm text-start" @onclick="() => showServices = !showServices">@GetServicesText()</button>
 
-            @foreach (var category in entries.Select(e => GetShortCategory(e.Category)).Distinct().Order())
+            @if (showServices)
             {
-                <option value="@category">@category</option>
-            }
-        </select>
+                <div class="position-fixed top-0 start-0 w-100 h-100" style="z-index: 999;" @onclick="() => showServices = false"></div>
 
-        <div class="form-check form-switch d-flex align-items-center gap-2 m-0">
-            <input class="form-check-input" type="checkbox" role="switch" id="hide-light-changes" @bind="hideLightChanges" />
-            <label class="form-check-label small" for="hide-light-changes">Hide light changes</label>
+                <div class="dropdown-menu show small" style="z-index: 1000; min-width: 100%; max-height: 20rem; overflow-y: auto;">
+                    @foreach (var service in Services)
+                    {
+                        <label class="dropdown-item d-flex align-items-center gap-2">
+                            <input class="form-check-input m-0" type="checkbox" checked="@(!hiddenServices.Contains(service))" @onchange="() => ToggleService(service)" />
+                            @service
+                        </label>
+                    }
+
+                    <div class="dropdown-divider"></div>
+
+                    <label class="dropdown-item d-flex align-items-center gap-2">
+                        <input class="form-check-input m-0" type="checkbox" checked="@(!hideLightChanges)" @onchange="() => hideLightChanges = !hideLightChanges" />
+                        Light changes
+                    </label>
+                </div>
+            }
         </div>
     </div>
 
@@ -89,13 +101,17 @@
 
     private string search = string.Empty;
 
-    private string service = string.Empty;
+    private readonly HashSet<string> hiddenServices = new();
+
+    private bool showServices;
 
     private bool hideLightChanges;
 
+    private IEnumerable<string> Services => entries.Select(e => GetShortCategory(e.Category)).Distinct().Order();
+
     private IEnumerable<LogEntry> FilteredEntries => entries.Where(e =>
         (filter is null || NormalizeLevel(e.Level) == filter) &&
-        (service == string.Empty || GetShortCategory(e.Category) == service) &&
+        !hiddenServices.Contains(GetShortCategory(e.Category)) &&
         (!hideLightChanges || !LightChangePattern.IsMatch(e.Message)) &&
         e.Message.Contains(search, StringComparison.OrdinalIgnoreCase));
 
@@ -112,8 +128,28 @@
         {
             entries.Insert(0, entry);
 
+            if (entries.Count > LogService.MaxEntries)
+            {
+                entries.RemoveAt(entries.Count - 1);
+            }
+
             StateHasChanged();
         });
+    }
+
+    private void ToggleService(string service)
+    {
+        if (!hiddenServices.Remove(service))
+        {
+            hiddenServices.Add(service);
+        }
+    }
+
+    private string GetServicesText()
+    {
+        int shownCount = Services.Count(s => !hiddenServices.Contains(s));
+
+        return shownCount == Services.Count() && !hideLightChanges ? "All services" : $"{shownCount} services";
     }
 
     private static LogLevel NormalizeLevel(LogLevel level)

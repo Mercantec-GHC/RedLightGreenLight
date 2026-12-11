@@ -50,6 +50,24 @@ namespace Tests
         }
 
         [Test]
+        public void Add_MoreThanMaxEntries_OldestIsRemoved()
+        {
+            // Arrange
+            for (int i = 0; i < LogService.MaxEntries; i++)
+            {
+                _logService.Add(new LogEntry(DateTime.UtcNow, LogLevel.Information, "Test", $"Entry {i}"));
+            }
+
+            // Act
+            _logService.Add(new LogEntry(DateTime.UtcNow, LogLevel.Information, "Test", "Newest"));
+
+            // Assert
+            Assert.That(_logService.Entries.Count, Is.EqualTo(LogService.MaxEntries));
+            Assert.That(_logService.Entries[0].Message, Is.EqualTo("Entry 1"));
+            Assert.That(_logService.Entries[^1].Message, Is.EqualTo("Newest"));
+        }
+
+        [Test]
         public void Logger_LogInformation_IsSavedWithCategory()
         {
             // Arrange

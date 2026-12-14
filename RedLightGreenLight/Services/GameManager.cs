@@ -356,14 +356,15 @@ namespace RedLightGreenLight.Services
                 p.EliminatedAtUtc = null;
             }
 
-            State = GameState.GreenLight;
-
             CurrentRoundNumber = await _roundResultService.GetLatestRoundNumberAsync() + 1;
             StartedAtUtc = DateTimeOffset.UtcNow;
 
             _logger.LogInformation($"Game started with {Players.Count} players.");
 
             await _webSocketService.SendToEveryoneAsync(new WebSocketEvent(GameEvent.GameStarted));
+
+            // Set after GameStarted is sent, so GameHandler's first GreenLight can't reach the Arduinos before it
+            State = GameState.GreenLight;
         }
 
         public bool IsGameStarted()

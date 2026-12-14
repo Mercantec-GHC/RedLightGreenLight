@@ -38,6 +38,9 @@ float tolerance = 0.15f;
 void setup() {
   Serial.begin(9600);
 
+  // The display isn't powered up right away after a cold start, so it stays black without this
+  delay(1500);
+
   carrier.begin();
 
   if (!carrier.IMUmodule.begin()) {

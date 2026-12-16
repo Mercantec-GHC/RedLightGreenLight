@@ -33,7 +33,7 @@ bool redLightActive = false;
 float currentX = 0.0f;
 float currentY = 0.0f;
 float currentZ = 0.0f;
-float tolerance = 0.15f;
+float tolerance = 0.16f;
 
 void setup() {
   Serial.begin(9600);
